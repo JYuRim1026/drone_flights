@@ -824,10 +824,13 @@ class AIService:
                 if not scene_intent:
                     scene_intent = proj.scene_intent
 
-            # ② 촬영 장소 자료 (LocationAsset - 사전 등록된 이미지/영상 피사체 메타데이터 재활용)
-            loc_assets = db.query(LocationAsset).filter(LocationAsset.project_id == project_id).all()
+            # ② 촬영 장소 자료 (LocationAsset - 모바일에서 사전 업로드한 현장 이미지/영상 분석 결과 우선 재활용)
+            loc_assets = db.query(LocationAsset).filter(
+                LocationAsset.project_id == project_id
+            ).order_by(LocationAsset.asset_id.desc()).all()
             asset_rec_waypoints = []
             asset_rec_tech = None
+            asset_prescan_comp = None
             if loc_assets:
                 matched_poi = None
                 features_list = []
@@ -838,14 +841,25 @@ class AIService:
                         if not matched_poi and t:
                             matched_poi = t
                         features_list.append(f"{a.asset_type}({t})")
-                        p_rec = feat.get("recommended_path")
-                        if isinstance(p_rec, dict) and p_rec.get("waypoints"):
-                            asset_rec_waypoints = p_rec.get("waypoints") or []
-                            asset_rec_tech = p_rec.get("technique")
+                        if not asset_rec_waypoints:
+                            p_rec = feat.get("recommended_path")
+                            if isinstance(p_rec, dict) and p_rec.get("waypoints"):
+                                asset_rec_waypoints = p_rec.get("waypoints") or []
+                                asset_rec_tech = p_rec.get("technique")
+                        if not asset_prescan_comp:
+                            pre_an = feat.get("pre_video_analysis")
+                            if isinstance(pre_an, dict) and isinstance(pre_an.get("recommended_composition"), dict):
+                                asset_prescan_comp = pre_an.get("recommended_composition")
+                        if not asset_rec_tech:
+                            t_rec = feat.get("technique_recommendation")
+                            if isinstance(t_rec, dict) and t_rec.get("recommended_technique"):
+                                asset_rec_tech = t_rec.get("recommended_technique")
                 location_asset_data = {
                     "asset_count": len(loc_assets),
                     "summary": ", ".join(features_list[:3]),
-                    "matched_poi_name": matched_poi
+                    "matched_poi_name": matched_poi,
+                    "prescan_composition": asset_prescan_comp,
+                    "prescan_technique": asset_rec_tech
                 }
 
             # ③ 촬영 경로 데이터 (Phase 8 공통 & Phase 9 맞춤 통합 경로)
@@ -1401,7 +1415,8 @@ class AIService:
             horizon_tilt = cls._safe_float(cv_data.get("horizon_tilt"), 0.0)
             balance_status = "LEFT_HEAVY" if subject_cx < 0.4 else ("RIGHT_HEAVY" if subject_cx > 0.6 else "BALANCED")
 
-            # 촬영 목적 및 선호 기법/구도 반영 목표 구도 결정 (Phase A-6)
+            # 촬영 목적, 현장 사전 사진 분석(LocationAsset), 선호 기법/구도 반영 목표 구도 결정
+            prescan_comp = location_asset_data.get("prescan_composition") if isinstance(location_asset_data, dict) else None
             if is_personalized and user_pref_data.get("top_composition"):
                 pref_c = str(user_pref_data.get("top_composition"))
                 if any(k in pref_c for k in ["thirds", "삼분할", "golden", "황금비율"]):
@@ -1434,6 +1449,13 @@ class AIService:
                     rec_reason = f"사용자 선호 구도({pref_c})를 반영하여 안내합니다."
                     target_x = 0.0
                     target_y = 0.0
+            elif isinstance(prescan_comp, dict) and prescan_comp.get("composition_name"):
+                rec_name = str(prescan_comp.get("composition_name"))
+                rec_reason = str(prescan_comp.get("rationale") or "모바일에서 사전 업로드한 현장 이미지 분석 구도를 반영합니다.")
+                target_x = cls._safe_float(prescan_comp.get("target_x"), 0.0)
+                target_y = cls._safe_float(prescan_comp.get("target_y"), 0.0)
+                if location_asset_data.get("matched_poi_name"):
+                    subject_name = str(location_asset_data.get("matched_poi_name"))
             else:
                 effective_tech = (user_pref_data.get("top_technique") if is_personalized else None) or purpose or effective_base_tech
                 p_lower = str(effective_tech).lower()
@@ -1493,11 +1515,11 @@ class AIService:
 
         if has_sensor_roll:
             effective_roll = float(current_roll)
-            is_level = abs(effective_roll) <= 5.0
+            is_level = abs(effective_roll) <= 4.0
             roll_status_available = True
         elif has_horizon_tilt:
             effective_roll = float(horizon_tilt)
-            is_level = abs(effective_roll) <= 5.0
+            is_level = abs(effective_roll) <= 4.0
             roll_status_available = True
         else:
             effective_roll = 0.0
@@ -1515,7 +1537,7 @@ class AIService:
             guide_direction = "level_right" if effective_roll > 0 else "level_left"
             guide_message = f"기기가 {'우측' if effective_roll > 0 else '좌측'}으로 기울어졌습니다 ({tilt_val}°). 반듯하게 수평을 맞춰주세요."
             frame_score = max(50, 85 - int(tilt_val * 3))
-        elif dist > 0.28:
+        elif dist > 0.20:
             # 1순위: 화면 내 피사체 조준 및 팬/틸트 정렬 (이동 중 단순 후진 오안내 원천 배제)
             is_aligned = False
             frame_score = max(55, int(92 - dist * 65))

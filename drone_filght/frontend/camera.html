@@ -1297,19 +1297,35 @@ function handleOrientationEvent(e) {
     }
   }
 
+  // 실내·자력계 미보정 환경에서도 좌우 회전 이탈을 즉시 감지하기 위한 상대 자이로 Yaw(0~360°) 상시 기록
+  if (rawSensors.alpha !== null) {
+    cameraOrientation.yaw = Math.round((((360 - rawSensors.alpha) + screenAngle) % 360 + 360) % 360 * 10) / 10;
+  }
+
   // UI 상태 표시
+  const activeH = getActiveHeading();
   const hText = cameraOrientation.heading !== null
     ? `방위 ${cameraOrientation.heading}°${cameraOrientation.is_absolute ? '' : '(GPS)'}`
-    : '방위 대기(8자회전)';
+    : (activeH !== null ? `자이로 ${activeH}°` : '방위 대기(센서 허용)');
   const pText = cameraOrientation.pitch !== null ? `틸트 ${cameraOrientation.pitch}°` : '틸트 -';
   valGyro.textContent = `${hText} | ${pText}`;
-  if (cameraOrientation.pitch !== null) {
+  if (cameraOrientation.pitch !== null || activeH !== null) {
     valGyro.classList.add('live');
     chipGyro.classList.add('active');
   }
 
   // 실시간 스마트폰 방향/수평 각도 변화 즉시 반영
   evaluateRealtimeOrientation();
+}
+
+function getActiveHeading() {
+  if (cameraOrientation.heading !== null && cameraOrientation.heading !== undefined) {
+    return cameraOrientation.heading;
+  }
+  if (cameraOrientation.yaw !== null && cameraOrientation.yaw !== undefined) {
+    return cameraOrientation.yaw;
+  }
+  return null;
 }
 
 // Android에서 deviceorientationabsolute가 수신되면 일반 deviceorientation이 heading을 덮어쓰지 않도록 분리 리스너 구성
@@ -1319,8 +1335,12 @@ function handleAbsoluteEvent(e) {
 }
 
 function handleStandardEvent(e) {
-  // 절대각 리스너가 동작 중이고 본 이벤트가 상대각(e.absolute !== true)인 경우 Heading은 건드리지 않고 Pitch/Roll만 반영
+  // 절대각 리스너가 동작 중이고 본 이벤트가 상대각(e.absolute !== true)인 경우 Heading은 건드리지 않고 Pitch/Roll/Yaw만 반영
   if (hasAbsoluteOrientationListener && !e.absolute) {
+    if (typeof e.alpha === 'number') {
+      const sa = getScreenAngle();
+      cameraOrientation.yaw = Math.round((((360 - e.alpha) + sa) % 360 + 360) % 360 * 10) / 10;
+    }
     updatePitchAndRoll(e);
     evaluateRealtimeOrientation();
     return;
@@ -1520,10 +1540,13 @@ function applyAiAnalysisToUI(analysis) {
     if (Array.isArray(wg.waypoints) && wg.waypoints.length > 0) {
       activeRecommendedWaypoints = wg.waypoints;
     }
-    if (wg.target_heading != null) {
-      lockedTargetHeading = Number(wg.target_heading);
-    } else if (wg.bearing_deg != null) {
-      lockedTargetHeading = Number(wg.bearing_deg);
+    // 스타트 지점 기준각은 최초 1회만 고정 (이동·회전 중 현재 이탈 각도로 덮어쓰지 않음)
+    if (lockedTargetHeading === null) {
+      if (cameraOrientation.heading !== null && wg.target_heading != null) {
+        lockedTargetHeading = Number(wg.target_heading);
+      } else if (cameraOrientation.heading !== null && wg.bearing_deg != null) {
+        lockedTargetHeading = Number(wg.bearing_deg);
+      }
     }
     const wTextEl = document.getElementById('walkingGuideText');
     const wBadgeEl = document.getElementById('walkingBadge');
@@ -1592,18 +1615,19 @@ function applyAiAnalysisToUI(analysis) {
   const dir = analysis.guide_direction;
   updateCameraAimUI(dir, analysis.guide_message);
 
-  // 초록색 프레임 조건: 스타트 지점 구도 및 수평도 일치 시 활성화
+  // 초록색 프레임 조건: 스타트 지점 구도 및 수평도 일치 시 기준각 락온
   if (analysis.is_ready) {
-    isCompositionReady = true;
-    liveFrame.classList.add('ready');
-    if (targetReticle) targetReticle.classList.add('aligned');
-    // 최초 스타트 지점 락온 시 현재 카메라 방향/틸트를 실시간 방향 추적 기준각으로 고정
-    if (lockedTargetHeading === null && cameraOrientation.heading !== null) {
-      lockedTargetHeading = cameraOrientation.heading;
+    // 최초 스타트 지점 락온 시 현재 카메라 방향(나침반 또는 자이로 Yaw)/틸트를 기준각으로 1회 고정
+    const curActiveH = getActiveHeading();
+    if (lockedTargetHeading === null && curActiveH !== null) {
+      lockedTargetHeading = curActiveH;
     }
     if (lockedTargetPitch === null && cameraOrientation.pitch !== null) {
       lockedTargetPitch = cameraOrientation.pitch;
     }
+    isCompositionReady = true;
+    liveFrame.classList.add('ready');
+    if (targetReticle) targetReticle.classList.add('aligned');
     frameBadge.textContent = `✓ [${analysis.recommended_composition || 'AI 추천 구도'}] 일치 (녹색 유지)`;
     frameBadge.style.background = '#059669';
     guideText.textContent = analysis.guide_message || '스타트 지점 추천 구도에 일치했습니다! 녹색을 유지하며 안내 방향으로 이동하세요.';
@@ -1628,6 +1652,9 @@ function applyAiAnalysisToUI(analysis) {
       recordBtn.textContent = '● 촬영 시작 (구도 대기)';
     }
   }
+
+  // 서버 응답 직후에도 현재 실시간 센서 이탈 여부를 즉시 재평가 (이탈 중 녹색 덮어쓰기 원천 방지)
+  evaluateRealtimeOrientation();
 
   // Phase A-4: 유사 촬영 사례 (YouTube 레퍼런스) 실시간 연동 표시
   const refOverlay = document.getElementById('refCaseOverlay');
@@ -1786,14 +1813,14 @@ function updateCameraAimUI(dir, message = '') {
   }
 }
 
-// 실시간 나침반(방향 오차 = 목표 각도 - 현재 각도) + 자이로(수평/틸트) 추적 (녹화 전·중 모두 작동)
+// 실시간 나침반/자이로(방향 오차 = 목표 각도 - 현재 각도) + 수평/틸트 추적 (녹화 전·중 모두 작동)
 function evaluateRealtimeOrientation() {
   if (!latestAnalysisResult) return;
 
   const roll = cameraOrientation.roll != null ? cameraOrientation.roll : 0;
-  const isLevel = Math.abs(roll) <= 5.0;
+  const isLevel = Math.abs(roll) <= 4.0;
 
-  // 1) 수평 이탈 검사 (주황색 전환)
+  // 1) 수평 이탈 검사 (±4° 초과 시 즉시 주황색 전환)
   if (!isLevel) {
     isCompositionReady = false;
     liveFrame.classList.remove('ready');
@@ -1809,18 +1836,21 @@ function evaluateRealtimeOrientation() {
     return;
   }
 
-  // 2) 나침반 방향 오차 검사: Δθ = (목표 각도 - 현재 각도 + 180) % 360 - 180
-  if (lockedTargetHeading !== null && cameraOrientation.heading !== null) {
-    const rawDiff = lockedTargetHeading - cameraOrientation.heading;
+  // 2) 나침반/자이로 좌우 방향 오차 검사: Δθ = (목표 각도 - 현재 각도 + 180) % 360 - 180 (±12° 초과 시 즉시 주황색)
+  const curH = getActiveHeading();
+  let absHeadingErr = null;
+  if (lockedTargetHeading !== null && curH !== null) {
+    const rawDiff = lockedTargetHeading - curH;
     const deltaHeading = ((rawDiff + 180) % 360 + 360) % 360 - 180;
-    if (Math.abs(deltaHeading) > 18.0) {
+    absHeadingErr = Math.abs(deltaHeading);
+    if (absHeadingErr > 12.0) {
       isCompositionReady = false;
       liveFrame.classList.remove('ready');
       if (targetReticle) targetReticle.classList.remove('aligned');
       const turnDir = deltaHeading > 0 ? 'right' : 'left';
       const turnKor = deltaHeading > 0 ? '우측(→)' : '좌측(←)';
-      updateCameraAimUI(turnDir, `방향 오차 ${Math.abs(deltaHeading).toFixed(0)}° 이탈! 카메라를 ${turnKor}으로 돌려 경로 방향에 맞추세요.`);
-      frameBadge.textContent = `방향 이탈: ${turnKor} ${Math.abs(deltaHeading).toFixed(0)}°`;
+      updateCameraAimUI(turnDir, `방향 오차 ${absHeadingErr.toFixed(0)}° 이탈! 카메라를 ${turnKor}으로 돌려 경로 방향에 맞추세요.`);
+      frameBadge.textContent = `방향 이탈: ${turnKor} ${absHeadingErr.toFixed(0)}°`;
       frameBadge.style.background = '#d97706';
       if (!isRecording) {
         recordBtn.disabled = true;
@@ -1830,10 +1860,10 @@ function evaluateRealtimeOrientation() {
     }
   }
 
-  // 3) 틸트(Pitch) 이탈 검사
+  // 3) 상하 틸트(Pitch) 이탈 검사 (±12° 초과 시 즉시 주황색)
   if (lockedTargetPitch !== null && cameraOrientation.pitch !== null) {
     const deltaPitch = lockedTargetPitch - cameraOrientation.pitch;
-    if (Math.abs(deltaPitch) > 18.0) {
+    if (Math.abs(deltaPitch) > 12.0) {
       isCompositionReady = false;
       liveFrame.classList.remove('ready');
       if (targetReticle) targetReticle.classList.remove('aligned');
@@ -1859,8 +1889,9 @@ function evaluateRealtimeOrientation() {
       recordBtn.disabled = false;
       recordBtn.textContent = '● 촬영 시작';
     }
-    updateCameraAimUI('none', `✓ [${latestAnalysisResult.recommended_composition || 'AI 추천 구도'}] 방향·수평 일치! 녹색을 유지하며 이동하세요.`);
-    frameBadge.textContent = `✓ [${latestAnalysisResult.recommended_composition || 'AI 추천 구도'}] 정상 추적 중`;
+    const errTag = absHeadingErr !== null ? ` (오차 ${absHeadingErr.toFixed(0)}°)` : '';
+    updateCameraAimUI('none', `✓ [${latestAnalysisResult.recommended_composition || 'AI 추천 구도'}] 방향·수평 일치${errTag}! 녹색을 유지하며 이동하세요.`);
+    frameBadge.textContent = `✓ 방향·구도 일치${errTag}`;
     frameBadge.style.background = '#059669';
   }
 }
@@ -3818,6 +3849,18 @@ document.addEventListener('visibilitychange', () => {
 // ==========================================
 document.getElementById('start').addEventListener('click', async () => {
   hideToast();
+  // iOS Safari에서는 사용자 클릭 시점에 자이로/나침반 센서 권한을 함께 요청해야 실시간 회전·수평 추적이 작동
+  if (typeof DeviceOrientationEvent !== 'undefined' && typeof DeviceOrientationEvent.requestPermission === 'function') {
+    try {
+      const pState = await DeviceOrientationEvent.requestPermission();
+      if (pState === 'granted') {
+        if (btnIosSensor) btnIosSensor.style.display = 'none';
+        initOrientationListeners();
+      }
+    } catch (iosErr) {
+      console.warn('iOS auto sensor permission request skipped:', iosErr);
+    }
+  }
   try {
     if (!navigator.mediaDevices?.getUserMedia) {
       throw new Error('이 브라우저에서는 카메라 API를 지원하지 않습니다. HTTPS 접속 또는 최신 모바일 브라우저를 이용해 주세요.');
