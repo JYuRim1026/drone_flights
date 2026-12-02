@@ -1615,10 +1615,12 @@ function applyAiAnalysisToUI(analysis) {
   const refCase = analysis.reference_case_study;
 
   if (refCase) {
-    const thumbUrl = refCase.thumbnail_url || (refCase.storage_path ? `/${refCase.storage_path}` : '');
+    const rawStorage = refCase.storage_path || '';
+    const thumbUrl = refCase.thumbnail_url || (rawStorage ? (rawStorage.startsWith('http') ? rawStorage : `/${rawStorage}`) : '');
     const techName = refCase.technique || analysis.recommended_technique || 'FORWARD';
     const compName = refCase.composition_type || analysis.recommended_composition || '황금비율 구도';
     const shortTitle = refCase.video_title || 'YouTube 레퍼런스';
+    const refVideoUrl = refCase.video_ref_url || '';
 
     // 1. 뷰파인더 내부 실시간 오버레이 업데이트
     if (refOverlay) {
@@ -1645,7 +1647,13 @@ function applyAiAnalysisToUI(analysis) {
         dThumb.style.display = thumbUrl ? 'block' : 'none';
       }
       const dTitle = document.getElementById('refCaseDetailTitle');
-      if (dTitle) dTitle.textContent = shortTitle;
+      if (dTitle) {
+        if (refVideoUrl && refVideoUrl.startsWith('http')) {
+          dTitle.innerHTML = `<a href="${refVideoUrl}" target="_blank" rel="noopener noreferrer" style="color:#93c5fd; text-decoration:underline;">${shortTitle} ↗</a>`;
+        } else {
+          dTitle.textContent = shortTitle;
+        }
+      }
       const dComp = document.getElementById('refCaseDetailComp');
       if (dComp) dComp.textContent = `📐 추천 구도: ${compName}`;
       const dSubj = document.getElementById('refCaseDetailSubject');
@@ -2501,6 +2509,37 @@ if (urlTechniqueParam) {
   if (selectPurp) {
     selectPurp.value = mappedP;
     currentPurpose = mappedP;
+  }
+}
+
+// 모바일 현장 사전 분석 결과(from_prescan=1) 자동 연동
+if (urlParams.get('from_prescan') === '1') {
+  try {
+    const rawPre = sessionStorage.getItem('sky_prescan_result');
+    if (rawPre) {
+      const preInfo = JSON.parse(rawPre);
+      if (preInfo.topTech) {
+        const mappedPre = techniqueToPurposeMap[preInfo.topTech] || preInfo.topTech;
+        currentPurpose = mappedPre;
+        if (selectPurp) selectPurp.value = mappedPre;
+      }
+      if (Array.isArray(preInfo.waypoints) && preInfo.waypoints.length > 0) {
+        activeRecommendedWaypoints = preInfo.waypoints;
+      }
+      const statusNode = document.getElementById('status');
+      if (statusNode) {
+        statusNode.textContent = `🎯 현장 사전 분석 연동 완료: [${preInfo.topTech || currentPurpose}] · ${preInfo.compositionName || 'AI 추천 구도'}`;
+      }
+      const guideNode = document.getElementById('guideText');
+      if (guideNode) {
+        guideNode.textContent = `✓ 모바일 현장 분석 결과('${preInfo.title || '현장 사전 분석'}')가 반영되었습니다. 추천 기법 [${preInfo.topTech || currentPurpose}] / 구도 [${preInfo.compositionName || 'AI 추천 구도'}] 기준으로 [후면 카메라 연결]을 눌러 실시간 구도 가이드를 시작하세요.`;
+      }
+      if (typeof showToast === 'function') {
+        showToast(`🎯 현장 AI 분석 연동 완료: ${preInfo.topTech || currentPurpose} (${preInfo.compositionName || 'AI 추천 구도'})`, 'success');
+      }
+    }
+  } catch (preErr) {
+    console.warn('모바일 사전 분석 연동 예외:', preErr);
   }
 }
 

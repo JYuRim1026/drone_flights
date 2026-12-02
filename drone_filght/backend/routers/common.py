@@ -1,6 +1,6 @@
 from fastapi import APIRouter, Depends, HTTPException, Path, Query
 from sqlalchemy.orm import Session
-from typing import Optional
+from typing import Optional, List
 from backend.database import get_db
 from backend.models.models import User
 from backend.external import WeatherAPIError
@@ -26,6 +26,18 @@ from backend.services.auth_service import auth_service, get_optional_current_use
 
 router = APIRouter(prefix="/common", tags=["Common API (C, E Data)"])
 
+@router.get("/projects", response_model=List[ShootingProjectResponse], summary="공통 촬영 프로젝트 목록 조회 [C 영역]")
+def list_common_projects(
+    current_user: Optional[User] = Depends(get_optional_current_user),
+    db: Session = Depends(get_db)
+):
+    """
+    PC와 모바일에서 생성·저장된 모든 실제 촬영 프로젝트 목록을 최신순으로 조회합니다.
+    """
+    uid = current_user.id if current_user else None
+    return common_service.list_projects(db, user_id=uid)
+
+
 @router.get("/projects/{id}", response_model=ShootingProjectResponse, summary="공통 프로젝트 상세 조회 [C 영역]")
 def get_common_project(
     project_id: int = Path(..., description="프로젝트 고유 ID"),
@@ -41,12 +53,14 @@ def get_common_project(
 @router.post("/project", response_model=ShootingProjectResponse, summary="신규 촬영 프로젝트 생성 (단수형 별칭) [C 영역]")
 def create_common_project(
     project_in: ShootingProjectCreate,
+    current_user: Optional[User] = Depends(get_optional_current_user),
     db: Session = Depends(get_db)
 ):
     """
     PC 웹에서 AI 분석을 거친 촬영 프로젝트를 생성하거나, 모바일에서 새로운 미션을 등록합니다.
     """
-    return common_service.create_project(db, project_in)
+    uid = current_user.id if current_user else None
+    return common_service.create_project(db, project_in, user_id=uid)
 
 
 @router.put("/projects/{project_id}", response_model=ShootingProjectResponse, summary="촬영 프로젝트 정보 수정 [C 영역]")
@@ -59,6 +73,19 @@ def update_common_project(
     기존 프로젝트의 장소, 목적, 예정일, 시간, 선호 기법, 기타 정보를 수정합니다.
     """
     return common_service.update_project(db, project_id, project_in)
+
+
+@router.delete("/projects/{project_id}", summary="촬영 프로젝트 삭제 [C 영역]")
+def delete_common_project(
+    project_id: int = Path(..., description="삭제할 프로젝트 고유 ID"),
+    current_user: Optional[User] = Depends(get_optional_current_user),
+    db: Session = Depends(get_db)
+):
+    """
+    PC 또는 모바일에서 사용자가 등록한 촬영 프로젝트를 삭제합니다. (기본 제공 샘플 4종 보호)
+    """
+    uid = current_user.id if (current_user and getattr(current_user, "role", None) != "admin") else None
+    return common_service.delete_project(db, project_id, user_id=uid)
 
 
 @router.get("/weather", response_model=WeatherResponse, summary="실시간 날씨 및 비행 적합도 조회 [E 영역]")

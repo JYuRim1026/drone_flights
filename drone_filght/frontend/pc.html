@@ -1780,180 +1780,6 @@ button { cursor: pointer; }
           <button id="cinemaSearchBtn" style="display:none;"></button>
         </div>
 
-        <!-- ========================================================================= -->
-        <!-- Phase A-3: YouTube 기반 촬영 사례 분석 및 사용자 검증 UI -->
-        <!-- ========================================================================= -->
-        <div class="airaxis-search-card" id="youtubeCaseStudyCard" style="margin-bottom:24px; padding:22px 26px; border:2px solid #e0e7ff; background:#ffffff; border-radius:16px; box-shadow:0 4px 20px rgba(99,102,241,0.06);">
-          <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:14px; border-bottom:1px solid #f1f5f9; padding-bottom:12px; flex-wrap:wrap; gap:10px;">
-            <div>
-              <div style="font-size:16px; font-weight:800; color:var(--navy); display:flex; align-items:center; gap:8px;">
-                <span>🎬 YouTube 레퍼런스 촬영 사례 분석 &amp; 사용자 검증</span>
-                <span style="font-size:11px; background:#fef3c7; color:#92400e; font-weight:700; padding:3px 10px; border-radius:12px;">Ground Truth 원칙 (has_actual_gps=False)</span>
-                <span id="ytAnalysisStateBadge" style="font-size:11px; background:#e0e7ff; color:#3730a3; font-weight:700; padding:3px 10px; border-radius:12px;">분석 준비</span>
-              </div>
-              <p style="font-size:12px; color:var(--muted); margin:4px 0 0 0;">
-                YouTube 영상 URL과 분석용 자료(영상 파일 또는 추출 프레임)를 입력하면 Gemini Vision이 5대 시네마틱 기법과 구도를 분석하며, <strong>사용자가 검증·수정한 결과만 확정 DB에 저장</strong>됩니다.
-              </p>
-            </div>
-            <div style="display:flex; gap:8px;">
-              <button type="button" id="btnYtSampleFill" style="padding:7px 12px; font-size:11.5px; font-weight:700; background:#f1f5f9; color:#475569; border:1px solid #cbd5e1; border-radius:8px; cursor:pointer;">
-                💡 예시 URL 자동입력
-              </button>
-            </div>
-          </div>
-
-          <!-- URL 및 프레임 입력 영역 -->
-          <div style="display:grid; grid-template-columns: 1.3fr 1fr; gap:16px; margin-bottom:14px;">
-            <div style="background:#f8fafc; border:1px solid #e2e8f0; border-radius:12px; padding:14px;">
-              <label for="ytUrlInput" style="font-size:12.5px; font-weight:800; color:var(--navy); display:block; margin-bottom:6px;">
-                🔗 YouTube 영상 URL <span style="color:#ef4444;">*</span>
-              </label>
-              <div style="display:flex; gap:6px;">
-                <input type="text" id="ytUrlInput" placeholder="예: https://www.youtube.com/watch?v=... 또는 https://youtu.be/... 또는 Shorts" style="flex:1; padding:9px 12px; border:1px solid #cbd5e1; border-radius:8px; font-size:12.5px; background:#fff;">
-              </div>
-              <div style="font-size:11px; color:#64748b; margin-top:6px;">
-                ※ 일반 영상, youtu.be 단축 URL, YouTube Shorts 주소 자동 정규화 지원
-              </div>
-            </div>
-
-            <div style="background:#f8fafc; border:1px solid #e2e8f0; border-radius:12px; padding:14px;">
-              <label style="font-size:12.5px; font-weight:800; color:var(--navy); display:block; margin-bottom:6px;">
-                🎞️ 영상 프레임 분석 자료 제공 <span style="font-size:11px; color:#64748b; font-weight:normal;">(직접 업로드 / 브라우저 자동 추출)</span>
-              </label>
-              <div style="display:flex; gap:6px; flex-wrap:wrap;">
-                <label style="padding:8px 12px; border:1px solid #3b82f6; background:#eff6ff; color:#1d4ed8; font-size:11.5px; font-weight:700; border-radius:8px; cursor:pointer; display:inline-flex; align-items:center; gap:4px;">
-                  <span>📁 영상 파일 선택 (.mp4)</span>
-                  <input type="file" id="ytVideoFileInput" accept="video/*" style="display:none;">
-                </label>
-                <label style="padding:8px 12px; border:1px solid #94a3b8; background:#fff; color:#475569; font-size:11.5px; font-weight:700; border-radius:8px; cursor:pointer; display:inline-flex; align-items:center; gap:4px;">
-                  <span>🖼️ 프레임 이미지 3장 선택</span>
-                  <input type="file" id="ytFramesFileInput" accept="image/*" multiple style="display:none;">
-                </label>
-              </div>
-              <div id="ytFrameFileStatus" style="font-size:11px; color:#059669; margin-top:6px; font-weight:600;">
-                자료 미선택 (URL만 전송 시 저작권 정책에 따라 안내 메시지가 표출됩니다)
-              </div>
-            </div>
-          </div>
-
-          <!-- 액션 바 & 상태 배너 -->
-          <div style="display:flex; justify-content:space-between; align-items:center; gap:12px; margin-bottom:14px; flex-wrap:wrap;">
-            <div id="ytStatusBanner" style="display:none; flex:1; padding:10px 14px; border-radius:8px; font-size:12px; font-weight:600;"></div>
-            <button type="button" id="btnYtAnalyze" class="airaxis-btn-primary" style="padding:10px 20px; font-weight:700; background:#4f46e5; border-color:#4338ca;">
-              🤖 Gemini Vision 3대 키프레임 분석 요청
-            </button>
-          </div>
-
-          <!-- 검증 및 수정 패널 (분석 전 hidden) -->
-          <div id="ytReviewPanel" style="display:none; border-top:2px dashed #e2e8f0; padding-top:18px; margin-top:12px;">
-            
-            <!-- 영상 메타데이터 카드 -->
-            <div id="ytMetaCard" style="display:flex; gap:16px; align-items:center; background:#f8fafc; border:1px solid #e2e8f0; border-radius:12px; padding:14px; margin-bottom:16px;">
-              <img id="ytMetaThumb" src="" alt="Thumbnail" style="width:140px; height:80px; object-fit:cover; border-radius:8px; border:1px solid #cbd5e1; background:#000;">
-              <div style="flex:1;">
-                <div style="display:flex; align-items:center; gap:8px; margin-bottom:4px;">
-                  <span id="ytMetaTitle" style="font-size:14px; font-weight:800; color:var(--navy);">영상 제목</span>
-                  <span class="badge" style="background:#e0e7ff; color:#3730a3; font-size:10.5px; padding:2px 8px; border-radius:6px;">YOUTUBE_REF</span>
-                </div>
-                <div style="font-size:11.5px; color:#64748b; line-height:1.5;">
-                  <span>채널: <strong id="ytMetaChannel" style="color:#1e293b;">-</strong></span> | 
-                  <span>식별 ID: <code id="ytMetaVideoId" style="background:#e2e8f0; padding:1px 5px; border-radius:4px;">-</code></span> | 
-                  <span>원본 링크: <a id="ytMetaUrlLink" href="#" target="_blank" style="color:#2563eb; text-decoration:none;">열기 ↗</a></span>
-                </div>
-                <div style="font-size:11px; color:#059669; font-weight:700; margin-top:4px;">
-                  ✓ 영상 길이 기준 15%, 50%, 85% 대표 프레임 추출 완료 (Aspect Fit 640×360 JPEG)
-                </div>
-              </div>
-            </div>
-
-            <!-- 종합 요약 카드 -->
-            <div id="ytSummaryCard" style="background:#eff6ff; border:1px solid #bfdbfe; border-radius:12px; padding:14px; margin-bottom:18px;">
-              <div style="font-size:13px; font-weight:800; color:#1e40af; margin-bottom:6px; display:flex; align-items:center; gap:6px;">
-                <span>🌐 AI 영상 종합 분석 요약 (3개 주요 프레임 종합)</span>
-              </div>
-              <div style="display:grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap:10px; font-size:12px; color:#1e3a8a; margin-bottom:8px;">
-                <div><strong>주된 장면:</strong> <span id="ytSumScene">-</span></div>
-                <div><strong>주요 피사체:</strong> <span id="ytSumSubject">-</span></div>
-                <div><strong>반복 기법:</strong> <span id="ytSumTech" style="font-weight:700; color:#4338ca;">-</span></div>
-                <div><strong>대표 구도:</strong> <span id="ytSumComp">-</span></div>
-              </div>
-              <div style="font-size:11.5px; color:#1e40af; line-height:1.5;" id="ytSumProgression"></div>
-              <div id="ytSumTags" style="margin-top:8px; display:flex; gap:6px; flex-wrap:wrap;"></div>
-            </div>
-
-            <!-- 3개 프레임 상세 검토 및 인라인 수정 그리드 -->
-            <div style="font-size:13.5px; font-weight:800; color:var(--navy); margin-bottom:10px; display:flex; justify-content:space-between; align-items:center;">
-              <span>🔍 개별 프레임 AI 분석 결과 검토 및 수정</span>
-              <span style="font-size:11px; color:#64748b;">* 각 프레임의 구도, 장면, 피사체, 기법을 직접 수정할 수 있습니다.</span>
-            </div>
-            <div id="ytFramesGrid" style="display:grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap:14px; margin-bottom:20px;">
-              <!-- JS dynamically generates 3 frame inspection cards here -->
-            </div>
-
-            <!-- 최종 대표 기법 확정 및 승인 액션 영역 -->
-            <div style="background:#f8fafc; border:2px solid #cbd5e1; border-radius:14px; padding:18px 20px;">
-              <div style="font-size:14px; font-weight:800; color:var(--navy); margin-bottom:8px; display:flex; justify-content:space-between; align-items:center;">
-                <span>✍️ 최종 인간 검증 확정 및 DB 적재</span>
-                <span style="font-size:11px; color:#dc2626; font-weight:700;">* 사용자 승인 시에만 HUMAN_VERIFIED로 저장됩니다</span>
-              </div>
-              
-              <div style="display:grid; grid-template-columns: 1fr 1fr; gap:16px; margin-bottom:14px;">
-                <div>
-                  <label for="ytVerifiedTechniqueSelect" style="font-size:12.5px; font-weight:700; color:var(--navy); display:block; margin-bottom:6px;">
-                    🎯 대표 촬영 기법 확정 (verified_technique)
-                  </label>
-                  <select id="ytVerifiedTechniqueSelect" style="width:100%; padding:9px 12px; border:1px solid #cbd5e1; border-radius:8px; font-size:13px; font-weight:700; color:#1e293b; background:#fff;">
-                    <option value="FORWARD">FORWARD (전진 추적)</option>
-                    <option value="LATERAL">LATERAL (측면 평행 이동)</option>
-                    <option value="DIAGONAL_REVEAL">DIAGONAL_REVEAL (사선 상승 피사체 드러내기)</option>
-                    <option value="ORBIT">ORBIT (피사체 중심 회전 선회)</option>
-                    <option value="PANORAMA">PANORAMA (파노라마 회전)</option>
-                    <option value="UNKNOWN">UNKNOWN (특정 기법으로 분류 불가)</option>
-                  </select>
-                  <div style="font-size:11px; color:#64748b; margin-top:4px;">
-                    ※ 사용자가 확정한 대표 기법이 <code>verified_technique</code>에 저장되며, 초기 추정값(<code>declared_technique</code>)은 보존됩니다.
-                  </div>
-                </div>
-
-                <div>
-                  <label for="ytVerifierNotesInput" style="font-size:12.5px; font-weight:700; color:var(--navy); display:block; margin-bottom:6px;">
-                    📝 검증자 메모 및 연출 평가
-                  </label>
-                  <input type="text" id="ytVerifierNotesInput" placeholder="예: 측면에서 수변 피사체로 전진하는 샷으로 판정, 구도 안정성 우수" style="width:100%; padding:9px 12px; border:1px solid #cbd5e1; border-radius:8px; font-size:12.5px; background:#fff; box-sizing:border-box;">
-                  <div style="font-size:11px; color:#64748b; margin-top:4px;">
-                    ※ 검증 이력(<code>verification_audit</code>)에 타임스탬프와 함께 누적 저장됩니다.
-                  </div>
-                </div>
-              </div>
-
-              <div style="display:flex; justify-content:flex-end; gap:10px; align-items:center;">
-                <button type="button" id="btnYtReset" style="padding:9px 16px; border:1px solid #cbd5e1; background:#fff; color:#475569; font-size:12.5px; font-weight:700; border-radius:8px; cursor:pointer;">
-                  🔄 초기화
-                </button>
-                <button type="button" id="btnYtReject" style="padding:9px 18px; border:1px solid #fca5a5; background:#fef2f2; color:#b91c1c; font-size:12.5px; font-weight:700; border-radius:8px; cursor:pointer;">
-                  ✕ 사례 저장 거부 (Reject)
-                </button>
-                <button type="button" id="btnYtApprove" class="airaxis-btn-primary" style="padding:10px 22px; font-size:13px; font-weight:800; background:#059669; border-color:#047857;">
-                  ✓ 분석 결과 승인 및 DB 저장
-                </button>
-              </div>
-
-            </div>
-
-            <!-- 저장 완료 상세 카드 -->
-            <div id="ytSavedResultCard" style="display:none; margin-top:16px; background:#f0fdf4; border:1px solid #bbf7d0; border-radius:12px; padding:16px;">
-              <div style="font-size:13.5px; font-weight:800; color:#166534; margin-bottom:6px; display:flex; align-items:center; gap:6px;">
-                <span>🎉 촬영 사례 데이터베이스 영구 적재 완료!</span>
-                <span class="badge" style="background:#dcfce7; color:#15803d; font-size:11px;">HUMAN_VERIFIED</span>
-              </div>
-              <div style="font-size:12px; color:#14532d; line-height:1.6;" id="ytSavedResultDetails"></div>
-            </div>
-
-          </div>
-
-        </div>
-
-
         <!-- Dynamic Contextual Notices & Announcements Container -->
         <div id="cinemaNoticesContainer" style="margin-bottom:18px; display:none;"></div>
 
@@ -1966,7 +1792,7 @@ button { cursor: pointer; }
             <div class="airaxis-card" style="padding:16px;">
               <!-- Preset Drone Icons Row -->
               <div style="display:flex; align-items:center; justify-content:space-between; margin-bottom:14px; padding-bottom:12px; border-bottom:1px solid #f1f5f9;">
-                <div style="font-size:13px; font-weight:800; color:var(--navy);">🚁 추천 샷 프리셋</div>
+                <div style="font-size:13px; font-weight:800; color:var(--navy);">📋 저장된 촬영 프로젝트</div>
                 <div style="display:flex; gap:6px;">
                   <span class="drone-mini-pill active" id="dronePillMini4" title="DJI Mini 4 Pro (249g 초경량)" onclick="selectDroneModel('Mini 4')">Mini 4</span>
                   <span class="drone-mini-pill" id="dronePillAir3" title="DJI Air 3 (24/70mm 듀얼 카메라)" onclick="selectDroneModel('Air 3')">Air 3</span>
@@ -1974,86 +1800,10 @@ button { cursor: pointer; }
                 </div>
               </div>
 
-              <!-- Mini Project Cards List -->
+              <!-- Mini Project Cards List (100% DB 연동) -->
               <div class="airaxis-project-list">
-                <!-- Item 1 (Selected) -->
-                <div class="airaxis-project-item active" id="presetItem1" onclick="selectShotPreset('SHOT-3230')">
-                  <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:4px;">
-                    <div style="font-weight:800; font-size:13px; color:var(--navy); display:flex; align-items:center; gap:6px;">
-                      <span>🎬</span> <span id="listShotCode1">SHOT 3230</span>
-                    </div>
-                    <span class="airaxis-badge-on-time">● 촬영 적합</span>
-                  </div>
-                  <div style="display:flex; align-items:center; justify-content:space-between; font-size:12px; margin:4px 0 6px;">
-                    <b id="listShotRoute1">여의도 한강 수변</b>
-                    <span style="color:#94a3b8; font-size:11px;">✈️</span>
-                    <b style="color:var(--blue);">마포대교 방면</b>
-                  </div>
-                  <div style="display:flex; justify-content:space-between; font-size:11px; color:#64748b;">
-                    <span>📅 오늘 15:30</span>
-                    <span>⏱️ 20분 비행</span>
-                    <span>📍 WP-02</span>
-                  </div>
-                </div>
-
-                <!-- Item 2 -->
-                <div class="airaxis-project-item" id="presetItem2" onclick="selectShotPreset('SHOT-7930')">
-                  <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:4px;">
-                    <div style="font-weight:800; font-size:13px; color:var(--navy); display:flex; align-items:center; gap:6px;">
-                      <span>🌊</span> <span>SHOT 7930</span>
-                    </div>
-                    <span class="airaxis-badge-on-time">● 촬영 적합</span>
-                  </div>
-                  <div style="display:flex; align-items:center; justify-content:space-between; font-size:12px; margin:4px 0 6px;">
-                    <b>부산 해운대</b>
-                    <span style="color:#94a3b8; font-size:11px;">✈️</span>
-                    <b style="color:var(--blue);">동백섬 해안선</b>
-                  </div>
-                  <div style="display:flex; justify-content:space-between; font-size:11px; color:#64748b;">
-                    <span>📅 14:00</span>
-                    <span>⏱️ 18분 비행</span>
-                    <span>📍 WP-01</span>
-                  </div>
-                </div>
-
-                <!-- Item 3 -->
-                <div class="airaxis-project-item" id="presetItem3" onclick="selectShotPreset('SHOT-239X')">
-                  <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:4px;">
-                    <div style="font-weight:800; font-size:13px; color:var(--navy); display:flex; align-items:center; gap:6px;">
-                      <span>🌋</span> <span>SHOT 239X</span>
-                    </div>
-                    <span class="airaxis-badge-caution">● 관제권 주의</span>
-                  </div>
-                  <div style="display:flex; align-items:center; justify-content:space-between; font-size:12px; margin:4px 0 6px;">
-                    <b>제주 성산일출봉</b>
-                    <span style="color:#94a3b8; font-size:11px;">✈️</span>
-                    <b style="color:var(--blue);">외륜 능선 오빗</b>
-                  </div>
-                  <div style="display:flex; justify-content:space-between; font-size:11px; color:#64748b;">
-                    <span>📅 07:00</span>
-                    <span>⏱️ 15분 비행</span>
-                    <span>📍 WP-03</span>
-                  </div>
-                </div>
-
-                <!-- Item 4 -->
-                <div class="airaxis-project-item" id="presetItem4" onclick="selectShotPreset('SHOT-178L')">
-                  <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:4px;">
-                    <div style="font-weight:800; font-size:13px; color:var(--navy); display:flex; align-items:center; gap:6px;">
-                      <span>🏢</span> <span>SHOT 178L</span>
-                    </div>
-                    <span class="airaxis-badge-on-time">● 자유비행</span>
-                  </div>
-                  <div style="display:flex; align-items:center; justify-content:space-between; font-size:12px; margin:4px 0 6px;">
-                    <b>김천 혁신도시</b>
-                    <span style="color:#94a3b8; font-size:11px;">✈️</span>
-                    <b style="color:var(--blue);">공공청사 360°</b>
-                  </div>
-                  <div style="display:flex; justify-content:space-between; font-size:11px; color:#64748b;">
-                    <span>📅 11:30</span>
-                    <span>⏱️ 22분 비행</span>
-                    <span>📍 WP-01</span>
-                  </div>
+                <div id="pcSavedProjectsList" style="display:flex; flex-direction:column; gap:8px;">
+                  <div style="text-align:center; padding:18px 10px; font-size:12px; color:#64748b;">저장된 촬영 프로젝트를 불러오는 중...</div>
                 </div>
               </div>
             </div>
@@ -3558,14 +3308,22 @@ function renderContextNotices(preset) {
     ? `${preset.weather.desc} · 기온 ${preset.weather.temp}, 풍속 ${preset.weather.wind}, 습도 ${preset.weather.humid}. ${preset.weather.eval}`
     : '기상청 단기예보 조회서비스 2.0 API에서 실시간 날씨를 수신하고 있습니다.';
 
+  const recipeObj = preset.recipe || { nd: 'ND16', shutter: '1/50s' };
+  const safeNd = (recipeObj.nd || 'ND16').split(' ')[0];
+  const safeShutter = recipeObj.shutter || '1/50s';
+  const safeCity = preset.city || preset.location || '촬영 현장';
+  const safeZoneName = preset.zoneName || '비행 공역 및 관제 구역';
+  const safeZoneBadge = preset.zoneBadge || '공역 확인';
+  const safeCode = preset.code || (typeof activeProjectCode !== 'undefined' ? activeProjectCode : 'PROJECT');
+
   const notices = [
     {
       icon: '🛡️',
-      badge: preset.zoneBadge,
+      badge: safeZoneBadge,
       badgeColor: preset.zoneClass === 'badge-flyable' ? '#059669' : '#d97706',
       badgeBg: preset.zoneClass === 'badge-flyable' ? '#ecfdf5' : '#fffbeb',
-      title: `${preset.city} 비행 공역 및 안전 수칙`,
-      desc: `${preset.zoneName}. 법정 고도 150m 준수 및 조종자 가시거리(VLOS) 내 안전 비행이 요구됩니다.`
+      title: `${safeCity} 비행 공역 및 안전 수칙`,
+      desc: `${safeZoneName}. 법정 고도 150m 준수 및 조종자 가시거리(VLOS) 내 안전 비행이 요구됩니다.`
     },
     {
       icon: '🌤️',
@@ -3580,8 +3338,8 @@ function renderContextNotices(preset) {
       badge: '노출 레시피',
       badgeColor: '#7c3aed',
       badgeBg: '#f5f3ff',
-      title: `${preset.recipe.nd.split(' ')[0]} 필터 및 180° 셔터 앵글 최적화`,
-      desc: `24/30fps 시네마틱 모션 블러를 위해 셔터스피드 ${preset.recipe.shutter}를 유지하고, D-Log 컬러 프로파일로 하이라이트와 암부 디테일을 보존하세요.`
+      title: `${safeNd} 필터 및 180° 셔터 앵글 최적화`,
+      desc: `24/30fps 시네마틱 모션 블러를 위해 셔터스피드 ${safeShutter}를 유지하고, D-Log 컬러 프로파일로 하이라이트와 암부 디테일을 보존하세요.`
     }
   ];
 
@@ -3590,7 +3348,7 @@ function renderContextNotices(preset) {
       <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px;">
         <div style="display:flex; align-items:center; gap:8px;">
           <span style="font-size:15px;">📢</span>
-          <strong style="font-size:14px; color:#0f172a; font-weight:800;">[${preset.code}] 촬영 계획 및 현장 안전 안내</strong>
+          <strong style="font-size:14px; color:#0f172a; font-weight:800;">[${safeCode}] 촬영 계획 및 현장 안전 안내</strong>
         </div>
         <span style="font-size:11px; color:#2563eb; background:#eff6ff; font-weight:700; padding:2px 8px; border-radius:6px; border:1px solid #bfdbfe;">기상청 & 공역 실시간 연동</span>
       </div>
@@ -6676,8 +6434,9 @@ function initProjectCreationUI() {
     btnAction.addEventListener('click', createNewShootingProject);
   }
 
-  // 초기 6대 설정값으로 하위 대시보드 초기화
+  // 초기 6대 설정값으로 하위 대시보드 초기화 및 저장된 프로젝트 목록 로드
   syncCinemaDashboardWith6Inputs();
+  loadPcSavedProjects();
 }
 
 function get6InputsData() {
@@ -6808,14 +6567,18 @@ async function createNewShootingProject() {
     if (res.ok) {
       const data = await res.json();
       activeProjectCode = data.project_code || fallbackCode;
-      toast(`✨ 6대 설정이 반영된 촬영 프로젝트 [${activeProjectCode}]가 성공적으로 등록되었습니다!`);
+      toast(`✨ 촬영 프로젝트 [${activeProjectCode}]가 DB에 저장되어 모바일과 실시간 연동되었습니다!`);
+      await loadPcSavedProjects(activeProjectCode);
     } else {
+      const errBody = await res.text().catch(() => '');
+      console.error('프로젝트 저장 API 오류:', res.status, errBody);
       activeProjectCode = fallbackCode;
-      toast(`새 촬영 프로젝트 [${activeProjectCode}]가 로컬 생성되었습니다.`);
+      toast(`⚠️ 서버 저장 실패 (${res.status}). 잠시 후 다시 시도해 주세요.`);
     }
   } catch (err) {
+    console.error('프로젝트 저장 통신 오류:', err);
     activeProjectCode = fallbackCode;
-    toast(`새 촬영 프로젝트 [${activeProjectCode}]가 생성되었습니다.`);
+    toast(`⚠️ 서버 통신 오류로 프로젝트가 저장되지 않았습니다.`);
   }
 
   $('projectStatusBadge').textContent = '스마트폰 접속 대기 중';
@@ -6830,6 +6593,138 @@ async function createNewShootingProject() {
   const inputs = get6InputsData();
   inputs.code = activeProjectCode;
   syncCinemaDashboardWith6Inputs(inputs);
+}
+
+let pcSavedProjectsCache = [];
+
+async function loadPcSavedProjects(highlightCode = null) {
+  const container = $('pcSavedProjectsList');
+  if (!container) return;
+
+  const token = localStorage.getItem('sky_auth_token');
+  const headers = {};
+  if (token) headers['Authorization'] = `Bearer ${token}`;
+
+  try {
+    const res = await fetch(`${getApiBaseUrl()}/api/common/projects`, { headers });
+    if (!res.ok) return;
+    const list = await res.json();
+    const userProjects = Array.isArray(list) ? list : [];
+    pcSavedProjectsCache = userProjects;
+
+    if (userProjects.length === 0) {
+      container.innerHTML = `
+        <div style="text-align:center; padding:20px 12px; background:#f8fafc; border:1px dashed #cbd5e1; border-radius:10px; font-size:12px; color:#64748b; line-height:1.5;">
+          등록된 촬영 프로젝트가 없습니다.<br>상단에서 6개 조건을 입력 후 등록해 보세요!
+        </div>
+      `;
+      return;
+    }
+
+    const headerHtml = `
+      <div style="display:flex; justify-content:space-between; align-items:center; font-size:11.5px; font-weight:800; color:#1d4ed8; padding:2px 4px;">
+        <span>💾 DB 저장 프로젝트 (${userProjects.length})</span>
+        <span style="font-size:10px; color:#059669;">● 모바일 실시간 연동</span>
+      </div>
+    `;
+
+    const cardsHtml = userProjects.map((p, idx) => {
+      const code = p.project_code || `DRONE_${p.id}`;
+      const isAct = highlightCode ? (code === highlightCode) : (idx === 0 && code === activeProjectCode);
+      const techs = Array.isArray(p.desired_techniques) && p.desired_techniques.length > 0 ? p.desired_techniques.join(', ') : 'AI 자동추천';
+      const safeTitle = (p.title || '촬영 프로젝트').replace(/'/g, "\\'").replace(/"/g, '&quot;');
+      return `
+        <div class="airaxis-project-item ${isAct ? 'active' : ''}" onclick="selectSavedPcProject(${p.id})" style="border-left:3px solid #2563eb;">
+          <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:4px; gap:6px;">
+            <div style="font-weight:800; font-size:12.5px; color:var(--navy); display:flex; align-items:center; gap:5px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">
+              <span>📌</span> <span>${(p.title || '촬영 프로젝트').replace(/</g, '&lt;')}</span>
+            </div>
+            <div style="display:flex; align-items:center; gap:4px; flex-shrink:0;">
+              <span style="font-size:10px; font-weight:800; background:#dbeafe; color:#1d4ed8; padding:2px 6px; border-radius:8px;">DB 저장</span>
+              <button type="button" title="프로젝트 삭제" onclick="event.stopPropagation(); deleteSavedPcProject(${p.id}, '${safeTitle}')" style="background:#fee2e2; color:#b91c1c; border:1px solid #fecaca; border-radius:6px; padding:1px 6px; font-size:10.5px; font-weight:700; cursor:pointer;">🗑️</button>
+            </div>
+          </div>
+          <div style="font-size:11.5px; color:#334155; font-weight:700; margin:2px 0 5px;">
+            📍 ${(p.place_name || '현장').replace(/</g, '&lt;')}
+          </div>
+          <div style="display:flex; justify-content:space-between; font-size:10.5px; color:#64748b; gap:4px; flex-wrap:wrap;">
+            <span>📅 ${p.target_date || '-'}</span>
+            <span>⏰ ${p.target_time || '-'}</span>
+            <span style="color:#2563eb; font-weight:700;">🎯 ${techs}</span>
+          </div>
+        </div>
+      `;
+    }).join('');
+
+    container.innerHTML = headerHtml + cardsHtml + `<div style="border-bottom:1px dashed #e2e8f0; margin:4px 0 2px;"></div>`;
+  } catch (err) {
+    console.warn('저장된 PC 프로젝트 목록 로드 오류:', err);
+  }
+}
+
+async function deleteSavedPcProject(projId, title) {
+  if (!confirm(`'${title}' 촬영 프로젝트를 삭제하시겠습니까?\n(모바일 목록에서도 함께 삭제됩니다)`)) return;
+
+  const token = localStorage.getItem('sky_auth_token');
+  const headers = {};
+  if (token) headers['Authorization'] = `Bearer ${token}`;
+
+  try {
+    const res = await fetch(`${getApiBaseUrl()}/api/common/projects/${projId}`, {
+      method: 'DELETE',
+      headers
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(data.detail || `삭제 실패 (${res.status})`);
+
+    toast(`🗑️ '${title}' 촬영 프로젝트가 삭제되었습니다.`);
+    await loadPcSavedProjects();
+  } catch (err) {
+    toast(`⚠️ 삭제 오류: ${err.message}`);
+  }
+}
+
+function selectSavedPcProject(projId) {
+  const p = pcSavedProjectsCache.find(item => item.id === projId);
+  if (!p) return;
+
+  activeProjectCode = p.project_code || `DRONE_${p.id}`;
+  if ($('projInputLocation')) $('projInputLocation').value = p.place_name || '';
+  if ($('projInputDate') && p.target_date && /^\d{4}-\d{2}-\d{2}$/.test(p.target_date)) {
+    $('projInputDate').value = p.target_date;
+  }
+  if (p.target_time && p.target_time.includes('~')) {
+    const parts = p.target_time.split('~').map(s => s.trim());
+    if ($('projInputStartTime') && /^\d{2}:\d{2}/.test(parts[0])) $('projInputStartTime').value = parts[0].slice(0, 5);
+    if ($('projInputEndTime') && parts[1] && /^\d{2}:\d{2}/.test(parts[1])) $('projInputEndTime').value = parts[1].slice(0, 5);
+  }
+  if ($('projInputNotes')) $('projInputNotes').value = p.scene_intent || '';
+
+  const desiredSet = new Set(Array.isArray(p.desired_techniques) ? p.desired_techniques : []);
+  document.querySelectorAll('.technique-chip').forEach(chip => {
+    const isSel = desiredSet.has(chip.dataset.tech);
+    chip.classList.toggle('active', isSel);
+    chip.style.background = isSel ? '#eff6ff' : '#ffffff';
+    chip.style.color = isSel ? '#1d4ed8' : '#475569';
+    chip.style.borderColor = isSel ? '#3b82f6' : '#cbd5e1';
+  });
+
+  renderProjectQr(activeProjectCode);
+  loadProjectShootingHistory(activeProjectCode);
+  syncCinemaDashboardWith6Inputs({
+    code: activeProjectCode,
+    location: p.place_name || '현장',
+    purpose: p.shooting_purpose || '촬영 프로젝트',
+    date: p.target_date || '',
+    time: p.target_time || '',
+    preferredTech: (p.desired_techniques && p.desired_techniques[0]) || null,
+    desiredTechs: p.desired_techniques || [],
+    notes: p.scene_intent || '',
+    lat: p.latitude || 37.5284,
+    lon: p.longitude || 126.9328
+  });
+  loadPcSavedProjects(activeProjectCode);
+  toast(`📌 저장된 프로젝트 [${p.title}] (${activeProjectCode})를 불러왔습니다.`);
 }
 
 async function loadProjectShootingHistory(identifier) {

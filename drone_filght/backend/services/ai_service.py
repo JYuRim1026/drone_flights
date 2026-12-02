@@ -1247,7 +1247,7 @@ class AIService:
     "balance_status": "BALANCED|LEFT_HEAVY|RIGHT_HEAVY"
   }},
   "composition": {{
-    "recommended_name": "중앙 배치 구도 (Center Framing)|3x3 삼분할 황금비율 구도 (Rule of Thirds)|좌우 대칭 구도 (Symmetry Framing)|리딩라인 소실점 구도 (Leading Lines)|전경 프레이밍 구도 (Foreground Framing)|여백을 활용한 네거티브 스페이스 구도 (Negative Space)",
+    "recommended_name": "대각선 리딩라인 구도|가로대칭 구도 (수평 대칭)|세로대칭 구도 (좌우 대칭)|복합 대칭 구도 (대각선·세로·가로)|3x3 삼분할 황금비율 구도 (Rule of Thirds)|피사체 중심 배치 구도 (Center Framing)|360도 회전 오빗 구도 (Orbit)|슬로모션 시네마틱 트래킹 구도|항공 샷 버드아이 구도|광활한 풍경 파노라마 구도 (Negative Space)",
     "reason": "추천 구도 선정 사유 1~2문장",
     "target_x": -1.0~1.0 (중심 0.0 기준 오프셋: 0=정중앙, -0.33=좌측 1/3, +0.33=우측 1/3),
     "target_y": -1.0~1.0 (중심 0.0 기준 오프셋: 0=정중앙, -0.33=상단 1/3, +0.33=하단 1/3)
@@ -1403,30 +1403,45 @@ class AIService:
                     target_x = 0.0
                     target_y = 0.0
             else:
-                effective_tech = user_pref_data.get("top_technique") or purpose
+                effective_tech = (user_pref_data.get("top_technique") if is_personalized else None) or purpose or effective_base_tech
                 p_lower = str(effective_tech).lower()
-                if any(k in p_lower for k in ["thirds", "rule_of_thirds", "golden"]):
+                if any(k in p_lower for k in ["diagonal", "reveal", "대각선", "사선"]):
+                    rec_name = "대각선 리딩라인 구도 (Diagonal Reveal)"
+                    rec_reason = "전경에서 후경으로 뻗는 대각선 시선 유도선을 살려 입체감과 원근감을 극대화합니다."
+                    target_x = 0.25 if subject_cx >= 0.5 else -0.25
+                    target_y = 0.15
+                elif any(k in p_lower for k in ["thirds", "rule_of_thirds", "golden", "lateral"]):
                     rec_name = "3x3 삼분할 황금비율 구도 (Rule of Thirds)"
                     rec_reason = "피사체와 배경 여백을 1:2 황금비율로 배치하여 시선의 여유와 역동적인 안정감을 극대화합니다."
                     target_x = 0.33 if subject_cx >= 0.5 else -0.33
                     target_y = 0.0
+                elif any(k in p_lower for k in ["orbit", "360", "회전"]):
+                    rec_name = "360도 회전 오빗 구도 (피사체 중심)"
+                    rec_reason = "피사체를 화면 정중앙에 안정적으로 고정한 채 선회하여 입체적인 공간감을 연출합니다."
+                    target_x = 0.0
+                    target_y = 0.0
+                elif any(k in p_lower for k in ["top_down", "spiral", "flyby", "항공", "버드아이"]):
+                    rec_name = "항공 샷 버드아이 구도 (Aerial View)"
+                    rec_reason = "상공 시점에서 지형과 공간 패턴을 시원하게 조망하는 항공 드론 구도입니다."
+                    target_x = 0.0
+                    target_y = 0.0
                 elif any(k in p_lower for k in ["dronie", "leading_line", "flyover"]):
                     rec_name = "리딩라인 소실점 구도 (Leading Lines)"
-                    rec_reason = "선형 지형의 소실점과 피사체를 직선 보행 경로에 일치시켜 원근감을 부여합니다."
+                    rec_reason = "선형 지형의 소실점과 피사체를 직선 경로에 일치시켜 원근감을 부여합니다."
                     target_x = 0.0
                     target_y = 0.20
-                elif any(k in p_lower for k in ["landscape", "horizon", "negative_space"]):
-                    rec_name = "수평선 0도 랜드스케이프 구도 (Negative Space)"
+                elif any(k in p_lower for k in ["landscape", "horizon", "negative_space", "panorama", "풍경"]):
+                    rec_name = "광활한 풍경 파노라마 구도 (Negative Space)"
                     rec_reason = "수평선을 하단 1/3 지점에 반듯하게 배치하고 상단 하늘 여백을 시원하게 조망하기에 최적입니다."
                     target_x = 0.0
                     target_y = 0.33
                 elif any(k in p_lower for k in ["symmetry", "reflect", "대칭"]):
-                    rec_name = "좌우 대칭 밸런스 구도 (Symmetry Framing)"
-                    rec_reason = "피사체 좌우 여백의 균형을 정밀하게 맞추어 정갈하고 집중도 높은 시각적 완성도를 제공합니다."
+                    rec_name = "세로·가로 대칭 밸런스 구도 (Symmetry Framing)"
+                    rec_reason = "피사체 좌우 및 상하 여백의 균형을 정밀하게 맞추어 정갈하고 집중도 높은 시각적 완성도를 제공합니다."
                     target_x = 0.0
                     target_y = 0.0
                 else:
-                    rec_name = "중앙 배치 구도 (Center Framing)"
+                    rec_name = "피사체 중심 배치 구도 (Center Framing)"
                     rec_reason = "피사체를 화면 정중앙에 락온하여 부드러운 궤적을 왜곡 없이 포착하기 적합합니다."
                     target_x = 0.0
                     target_y = 0.0
@@ -1580,21 +1595,45 @@ class AIService:
                 comp_kw = None
                 if is_personalized and user_pref_data.get("top_composition"):
                     comp_kw = str(user_pref_data.get("top_composition"))
-                elif "삼분할" in rec_name:
-                    comp_kw = "삼분할"
-                elif "중앙" in rec_name:
-                    comp_kw = "중앙"
+                elif "대각선" in rec_name or "사선" in rec_name:
+                    comp_kw = "대각선"
+                elif "가로대칭" in rec_name:
+                    comp_kw = "가로대칭"
+                elif "세로대칭" in rec_name:
+                    comp_kw = "세로대칭"
                 elif "대칭" in rec_name:
                     comp_kw = "대칭"
+                elif "삼분할" in rec_name or "황금비율" in rec_name:
+                    comp_kw = "삼분할"
+                elif "360" in rec_name or "오빗" in rec_name or "회전" in rec_name:
+                    comp_kw = "360"
+                elif "슬로모션" in rec_name:
+                    comp_kw = "슬로모션"
+                elif "항공" in rec_name or "버드아이" in rec_name or "탑다운" in rec_name:
+                    comp_kw = "항공"
+                elif "풍경" in rec_name or "파노라마" in rec_name:
+                    comp_kw = "풍경"
+                elif "중앙" in rec_name or "중심" in rec_name:
+                    comp_kw = "중앙"
                 elif "리딩라인" in rec_name or "소실점" in rec_name:
                     comp_kw = "리딩라인"
                 elif "수평선" in rec_name or "네거티브" in rec_name:
                     comp_kw = "수평선"
 
                 # 유사 촬영 사례 검색 (인간 검증 완료된 HUMAN_VERIFIED 사례만 조회)
-                # 1순위: 구도 유형 일치
+                # 1순위: 구도 유형 + 촬영 기법 동시 일치 (가장 정밀한 매칭)
                 matched_cases = []
-                if comp_kw:
+                if comp_kw and effective_base_tech:
+                    matched_cases = case_study_service.search_compositions(
+                        db=db,
+                        composition_type=comp_kw,
+                        technique=effective_base_tech,
+                        min_confidence=0.5,
+                        limit=5
+                    )
+
+                # 2순위: 구도 유형 일치
+                if not matched_cases and comp_kw:
                     matched_cases = case_study_service.search_compositions(
                         db=db,
                         composition_type=comp_kw,
@@ -1602,7 +1641,7 @@ class AIService:
                         limit=5
                     )
 
-                # 2순위: 기법 일치
+                # 3순위: 기법 일치
                 if not matched_cases and effective_base_tech:
                     matched_cases = case_study_service.search_compositions(
                         db=db,
@@ -1611,7 +1650,7 @@ class AIService:
                         limit=5
                     )
 
-                # 3순위: 장면 유형 일치
+                # 4순위: 장면 유형 일치
                 if not matched_cases and env_type:
                     scene_kw = "자연" if any(k in env_type for k in ["자연", "산림", "야외", "우림", "풍경"]) else ("도시" if any(k in env_type for k in ["도심", "스카이라인", "건축"]) else None)
                     if scene_kw:
@@ -1624,11 +1663,13 @@ class AIService:
 
                 if matched_cases:
                     best = matched_cases[0]
-                    recommended_technique = effective_base_tech if is_personalized else (best.get("technique") or effective_base_tech)
+                    recommended_technique = effective_base_tech or best.get("technique")
                     v_title = best.get("video_title") or "촬영 사례"
                     ref_note = f"YouTube 레퍼런스 '{v_title}' ({best.get('composition_type')}) 사례를 참고하여 {recommended_technique} 기법으로 연출합니다."
                     if is_personalized:
                         ref_note += f" [👤 맞춤 추천 반영]"
+                    raw_sp = best.get("storage_path")
+                    resolved_thumb = (raw_sp if str(raw_sp).startswith("http") else f"/{raw_sp}") if raw_sp else None
                     reference_case = {
                         "case_id": best.get("case_id"),
                         "case_code": best.get("case_code"),
@@ -1637,8 +1678,8 @@ class AIService:
                         "video_ref_url": best.get("video_ref_url"),
                         "frame_id": best.get("frame_id"),
                         "timestamp_sec": best.get("timestamp_sec"),
-                        "storage_path": best.get("storage_path"),
-                        "thumbnail_url": f"/{best.get('storage_path')}" if best.get("storage_path") else None,
+                        "storage_path": raw_sp,
+                        "thumbnail_url": resolved_thumb,
                         "scene_type": best.get("scene_type"),
                         "primary_subject": best.get("primary_subject"),
                         "composition_type": best.get("composition_type"),

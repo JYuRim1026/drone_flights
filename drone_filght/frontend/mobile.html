@@ -33,122 +33,18 @@
   <div class="grid">
     <!-- Left: Application List & Selected Details -->
     <div class="card" id="myApplicationsCard">
-      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;">
+      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px; gap:6px; flex-wrap:wrap;">
         <h2 style="margin:0;">내 촬영 신청 목록</h2>
-        <span style="font-size:11px; background:#eff6ff; color:#1d4ed8; font-weight:700; padding:3px 8px; border-radius:12px;">터치 시 AI 계획 자동 분석</span>
-      </div>
-      <p class="sub">신청 내역을 선택하면 하단의 <b>AI 촬영 계획 요약 및 비행 적합도 분석</b>이 즉시 변경됩니다.</p>
-      
-      <!-- Application 1: Hangang (CTR) -->
-      <div class="application selected" 
-           data-id="APP-001"
-           data-project-id="1"
-           data-code="DRONE_001"
-           data-lat="37.5284"
-           data-lon="126.9328"
-           data-title="한강 수변 시네마틱 풍경 촬영" 
-           data-purpose="경관·여행" 
-           data-place="서울 한강공원 (여의도 수변)" 
-           data-zone="서울 관제권 (CTR) · 사전 비행승인 필요"
-           data-suitability="CAUTION"
-           data-score="84"
-           data-date="2026년 10월 24일" 
-           data-time="오후 15:30 ~ 17:30 (골든아워)" 
-           data-drone="DJI Mini 4 Pro (249g 완구/경량)"
-           data-intent="한강을 따라 이동하며 고층 빌딩과 노을 분위기를 시네마틱하게 담고 싶어요."
-           data-concept="한강 와이드 Establishing Shot + 저고도 슬로우 트래킹 + 골든아워 매직아워 촬영"
-           data-camera="4K 60fps · 셔터 1/240s · ISO 100 · ND16 필터 권장"
-           data-tags="서울관제권사전승인,골든아워일몰전착륙,수변전파간섭주의,150m고도준수">
-        <div>
-          <h3>한강 수변 시네마틱 풍경 촬영</h3>
-          <p>경관·여행 · 서울 여의도 한강공원 · 10.24</p>
+        <div style="display:flex; gap:6px; align-items:center;">
+          <button type="button" id="btnSyncMobileProjects" onclick="loadSyncedProjectsFromServer(false)" style="font-size:11px; background:#f1f5f9; color:#334155; border:1px solid #cbd5e1; font-weight:700; padding:3px 8px; border-radius:12px; cursor:pointer;">🔄 새로고침</button>
+          <span style="font-size:11px; background:#eff6ff; color:#1d4ed8; font-weight:700; padding:3px 8px; border-radius:12px;">PC 실시간 연동</span>
         </div>
-        <span class="badge" style="background:#fef3c7; color:#92400e;">🟡 승인 필요</span>
-        <span class="arrow">›</span>
       </div>
+      <p class="sub">실제 DB에 저장된 촬영 프로젝트를 선택하면 하단의 <b>AI 촬영 계획 요약 및 비행 적합도 분석</b>이 즉시 변경됩니다.</p>
 
-      <!-- Application 2: Yongsan (P-73 Prohibited) -->
-      <div class="application" 
-           data-id="APP-003"
-           data-project-id="2"
-           data-code="DRONE_002"
-           data-lat="37.5365"
-           data-lon="126.9771"
-           data-title="용산 역사문화 랜드마크 기록" 
-           data-purpose="역사·다큐" 
-           data-place="서울 용산구 전쟁기념관 일대" 
-           data-zone="P-73 비행금지구역 (대통령실 보안구역)"
-           data-suitability="PROHIBITED"
-           data-score="28"
-           data-date="2026년 11월 01일" 
-           data-time="오후 15:00 ~ 16:30" 
-           data-drone="DJI Air 3"
-           data-intent="전쟁기념관 조형물과 주변 도심 랜드마크를 항공 다큐멘터리 용도로 촬영 희망."
-           data-concept="원칙적 비행 불가 공역 · 국방부 및 수방사 특별 보안승인 필수"
-           data-camera="비행 불가 (승인 득행 전 카메라 가동 금지)"
-           data-tags="P73비행금지구역,사전비행불가,무단비행시300만원과태료,형사처벌주의">
-        <div>
-          <h3>용산 역사문화 랜드마크 기록</h3>
-          <p>역사·다큐 · 서울 용산 전쟁기념관 · 11.01</p>
-        </div>
-        <span class="badge" style="background:#fee2e2; color:#b91c1c;">🔴 비행 불가</span>
-        <span class="arrow">›</span>
-      </div>
-
-      <!-- Application 3: Campus Event (CTR Population) -->
-      <div class="application" 
-           data-id="APP-004"
-           data-project-id="102"
-           data-code="DRONE_003"
-           data-lat="37.5586"
-           data-lon="127.0493"
-           data-title="졸업식 캠퍼스 항공 기록" 
-           data-purpose="추억·행사" 
-           data-place="서울 성동구 한양여자대학교" 
-           data-zone="서울 관제권 (CTR) 및 인구밀집지역"
-           data-suitability="CAUTION"
-           data-score="78"
-           data-date="2026년 11월 02일" 
-           data-time="오전 10:00 ~ 12:00" 
-           data-drone="DJI Mini 4 Pro"
-           data-intent="행사장 전체 분위기와 학생들의 활기찬 모습을 안전하게 기록하고 싶어요."
-           data-concept="군중 상공 직상 비행 금지 + 운동장 외곽 사각지대 고도 40m 와이드샷"
-           data-camera="4K 60fps · 셔터 1/240s · ISO 100 · 프로펠러 가드 장착"
-           data-tags="군중상공비행금지,서울지방항공청승인,비상착륙구역지정,조종자준수사항">
-        <div>
-          <h3>졸업식 캠퍼스 항공 기록</h3>
-          <p>추억·행사 · 한양여대 운동장 · 11.02</p>
-        </div>
-        <span class="badge" style="background:#fff3e8; color:#be661e;">🟡 승인 필요</span>
-        <span class="arrow">›</span>
-      </div>
-
-      <!-- Application 4: Jeju Sunrise (Free Coastal) -->
-      <div class="application" 
-           data-id="APP-005"
-           data-project-id="103"
-           data-code="DRONE_004"
-           data-lat="33.4584"
-           data-lon="126.9425"
-           data-title="제주 성산일출봉 해안 절경" 
-           data-purpose="자연·시네마틱" 
-           data-place="제주 서귀포시 성산일출봉 해안" 
-           data-zone="제주 남부 일반공역 (개방형 비관제)"
-           data-suitability="SUITABLE"
-           data-score="92"
-           data-date="2026년 11월 05일" 
-           data-time="오전 06:40 ~ 08:00 (일출 골든아워)" 
-           data-drone="DJI Mavic 3 Classic"
-           data-intent="일출 순간 황금빛 햇살이 비추는 수면과 분화구 능선을 장엄하게 담고 싶습니다."
-           data-concept="태양 역광 실루엣 샷 + 해안선 드로니(Dronie) 후진 상승 비행"
-           data-camera="4K 60fps · 셔터 1/240s · ISO 100 · ND32 필터 권장"
-           data-tags="일출시점주간비행개시,해풍돌풍주의,배터리35%복귀,자연공원비행준수">
-        <div>
-          <h3>제주 성산일출봉 해안 절경</h3>
-          <p>자연·시네마틱 · 제주 성산일출봉 · 11.05</p>
-        </div>
-        <span class="badge" style="background:#e5f8ef; color:#087e50;">🟢 비행 적합</span>
-        <span class="arrow">›</span>
+      <!-- 실제 DB에 저장된 촬영 프로젝트 목록 (100% DB 실시간 연동) -->
+      <div id="dynamicSyncedProjectsList">
+        <div style="text-align:center; padding:18px 10px; font-size:12px; color:#64748b;">저장된 촬영 프로젝트를 불러오는 중...</div>
       </div>
 
       <!-- Detail Box -->
@@ -296,6 +192,77 @@
       <div style="background:#eff6ff; border-left:3px solid #2563eb; border-radius:0 8px 8px 0; padding:9px 12px; font-size:12px; color:#1e3a8a; line-height:1.5;">
         <b>🎯 AI 추천 촬영 구도 & 컨셉</b><br>
         <span id="camProjConcept">한강 와이드 Establishing Shot + 저고도 슬로우 트래킹 + 골든아워 매직아워 촬영</span>
+      </div>
+    </div>
+
+    <!-- Step 1: 현장 촬영 이미지/영상 사전 업로드 & AI 장면 분석 카드 (PC에서 모바일 현장으로 이전) -->
+    <div class="card" id="mobileFieldPrescanCard" style="grid-column: 1 / -1; border:2px solid #c7d2fe; background:#ffffff; box-shadow:0 4px 16px rgba(79,70,229,0.08);">
+      <div style="display:flex; justify-content:space-between; align-items:flex-start; gap:8px; flex-wrap:wrap; margin-bottom:10px;">
+        <div>
+          <span style="font-size:11px; font-weight:800; color:#4338ca; background:#e0e7ff; padding:2px 8px; border-radius:6px;">STEP 1 · 촬영 전 현장 사전 분석</span>
+          <h2 style="margin:5px 0 3px 0; font-size:16px; color:#0f172a;">🎬 현장 이미지 · 영상 업로드 및 AI 장면 분석</h2>
+          <p class="sub" style="margin:0;">촬영 전 현장의 사진(1~3장) 또는 짧은 영상(.mp4)을 올리면 Gemini Vision이 장애물·비행 공간·피사체를 분석하여 최적의 촬영 기법과 실시간 구도 가이드를 준비합니다.</p>
+        </div>
+        <span id="mobileFieldStatusBadge" style="font-size:11px; font-weight:700; background:#f1f5f9; color:#475569; padding:4px 10px; border-radius:12px;">자료 대기 중</span>
+      </div>
+
+      <!-- 업로드 버튼 그룹 -->
+      <div style="background:#f8fafc; border:1px dashed #94a3b8; border-radius:12px; padding:14px; margin-bottom:12px;">
+        <div style="display:flex; gap:8px; flex-wrap:wrap; margin-bottom:8px;">
+          <label style="flex:1 1 150px; padding:10px 12px; border:1px solid #3b82f6; background:#eff6ff; color:#1d4ed8; font-size:12px; font-weight:700; border-radius:10px; cursor:pointer; display:inline-flex; align-items:center; justify-content:center; gap:5px; text-align:center;">
+            <span>🖼️ 현장 이미지 선택 (1~3장)</span>
+            <input type="file" id="mobileFieldImagesInput" accept="image/*" multiple style="display:none;">
+          </label>
+          <label style="flex:1 1 150px; padding:10px 12px; border:1px solid #6366f1; background:#eef2ff; color:#4338ca; font-size:12px; font-weight:700; border-radius:10px; cursor:pointer; display:inline-flex; align-items:center; justify-content:center; gap:5px; text-align:center;">
+            <span>🎞️ 현장 영상 선택 (.mp4)</span>
+            <input type="file" id="mobileFieldVideoInput" accept="video/*" style="display:none;">
+          </label>
+        </div>
+        <div id="mobileFieldFileInfo" style="font-size:11.5px; color:#64748b; line-height:1.45;">
+          ※ 이미지를 선택하거나 영상을 올리면 자동으로 대표 프레임(15%, 50%, 85%)을 추출·경량화하여 AI 분석에 전달합니다.
+        </div>
+        <!-- 썸네일 미리보기 영역 -->
+        <div id="mobileFieldPreviewStrip" style="display:none; gap:8px; margin-top:10px; overflow-x:auto; padding-bottom:2px;"></div>
+      </div>
+
+      <!-- AI 분석 실행 버튼 -->
+      <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap;">
+        <button type="button" id="btnMobileFieldAnalyze" disabled style="flex:1; padding:12px 16px; border:none; border-radius:10px; background:linear-gradient(135deg,#4f46e5,#2563eb); color:#fff; font-size:13px; font-weight:800; cursor:pointer; opacity:0.55; transition:opacity 0.15s;">
+          🤖 Gemini Vision 현장 분석 및 구도·경로 생성
+        </button>
+        <button type="button" id="btnMobileFieldReset" style="display:none; padding:12px 14px; border:1px solid #cbd5e1; border-radius:10px; background:#fff; color:#475569; font-size:12px; font-weight:700; cursor:pointer;">
+          초기화
+        </button>
+      </div>
+
+      <!-- AI 분석 완료 결과 패널 -->
+      <div id="mobileFieldAnalysisResult" style="display:none; margin-top:14px; background:#f8fafc; border:1.5px solid #93c5fd; border-radius:12px; padding:14px;">
+        <div style="display:flex; justify-content:space-between; align-items:center; gap:6px; flex-wrap:wrap; margin-bottom:8px;">
+          <strong id="mfResTitle" style="font-size:14px; color:#0f172a;">현장 분석 완료</strong>
+          <span id="mfResModelBadge" style="font-size:10.5px; font-weight:700; padding:2px 8px; border-radius:8px; background:#dcfce7; color:#15803d;">Gemini Vision</span>
+        </div>
+        <p id="mfResSummary" style="margin:0 0 10px 0; font-size:12px; color:#334155; line-height:1.5;"></p>
+
+        <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(150px, 1fr)); gap:8px; margin-bottom:10px;">
+          <div style="background:#fff; border:1px solid #e2e8f0; border-radius:8px; padding:9px 10px;">
+            <div style="font-size:10.5px; color:#64748b;">🎯 AI 추천 촬영 기법</div>
+            <div id="mfResTechnique" style="font-size:13px; font-weight:800; color:#4338ca; margin-top:2px;">-</div>
+          </div>
+          <div style="background:#fff; border:1px solid #e2e8f0; border-radius:8px; padding:9px 10px;">
+            <div style="font-size:10.5px; color:#64748b;">📐 AI 추천 구도</div>
+            <div id="mfResComposition" style="font-size:12.5px; font-weight:800; color:#0f172a; margin-top:2px;">-</div>
+          </div>
+          <div style="background:#fff; border:1px solid #e2e8f0; border-radius:8px; padding:9px 10px;">
+            <div style="font-size:10.5px; color:#64748b;">🗺️ 생성된 GPS 경로</div>
+            <div id="mfResPath" style="font-size:12px; font-weight:700; color:#059669; margin-top:2px;">-</div>
+          </div>
+        </div>
+
+        <div id="mfResHazards" style="display:none; background:#fef3c7; border-left:3px solid #d97706; border-radius:6px; padding:7px 10px; font-size:11.5px; color:#92400e; margin-bottom:12px; line-height:1.45;"></div>
+
+        <button type="button" id="btnStartGuideFromFieldAnalysis" style="width:100%; padding:13px 16px; border:none; border-radius:10px; background:linear-gradient(135deg,#059669,#10b981); color:#fff; font-size:13.5px; font-weight:800; cursor:pointer; box-shadow:0 4px 12px rgba(5,150,105,0.25);">
+          📸 이 AI 분석 결과로 실시간 구도 가이드 시작하기 ➔
+        </button>
       </div>
     </div>
 
@@ -891,6 +858,138 @@ function attachApplicationClickHandlers() {
 }
 attachApplicationClickHandlers();
 
+// PC에서 생성·저장한 촬영 프로젝트를 서버 DB에서 불러와 모바일 목록 최상단에 실시간 동기화
+async function loadSyncedProjectsFromServer(autoSelectLatest = false) {
+  const container = $('dynamicSyncedProjectsList');
+  if (!container) return;
+
+  const base = getApiBaseUrl();
+  const authToken = localStorage.getItem('sky_auth_token');
+  const headers = {};
+  if (authToken) headers['Authorization'] = `Bearer ${authToken}`;
+
+  try {
+    const res = await fetch(`${base}/api/mobile/projects`, { headers });
+    if (!res.ok) return;
+    const projects = await res.json();
+    const synced = Array.isArray(projects) ? projects : [];
+
+    if (synced.length === 0) {
+      container.innerHTML = `
+        <div style="text-align:center; padding:22px 12px; background:#f8fafc; border:1px dashed #cbd5e1; border-radius:12px; font-size:12px; color:#64748b; line-height:1.5; margin-bottom:12px;">
+          DB에 등록된 촬영 프로젝트가 없습니다.<br>PC 관제 대시보드에서 새 촬영 프로젝트를 등록해 주세요.
+        </div>
+      `;
+      return;
+    }
+
+    const escAttr = (s) => String(s || '').replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+    container.innerHTML = synced.map((p) => {
+      const pCode = p.project_code || `DRONE_${p.id}`;
+      const techs = Array.isArray(p.desired_techniques) && p.desired_techniques.length > 0 ? p.desired_techniques.join(', ') : 'AI 자동추천';
+      const purpose = p.shooting_purpose || '시네마틱 촬영';
+      const place = p.place_name || '현장 미지정';
+      const dateStr = p.target_date || '일정 미지정';
+      const timeStr = p.target_time || '15:00 ~ 17:00';
+      const intent = p.scene_intent || `${place} ${purpose}`;
+      const concept = `${p.recommended_mode || techs} · ${intent}`;
+      const cameraStr = `4K 60fps · 셔터 ${p.recommended_shutter || '1/50s'} · ${p.recommended_nd_filter || 'ND16'}`;
+
+      const placeAll = `${p.title || ''} ${place}`;
+      let suit = 'SUITABLE';
+      let score = 90;
+      let zoneTxt = 'DB 연동 프로젝트 · 비행 전 공역 확인';
+      let badgeBg = '#dbeafe';
+      let badgeCol = '#1d4ed8';
+      let badgeTxt = '💾 DB 연동';
+      if (placeAll.includes('용산') || placeAll.includes('청와대') || placeAll.includes('P-73')) {
+        suit = 'PROHIBITED'; score = 28; zoneTxt = 'P-73 비행금지구역 (사전 특별승인 필수)';
+        badgeBg = '#fee2e2'; badgeCol = '#b91c1c'; badgeTxt = '🔴 비행 불가';
+      } else if (placeAll.includes('한강') || placeAll.includes('성동') || placeAll.includes('서울')) {
+        suit = 'CAUTION'; score = 82; zoneTxt = '서울 관제권 (CTR) · 사전 비행승인 필요';
+        badgeBg = '#fef3c7'; badgeCol = '#92400e'; badgeTxt = '🟡 승인 필요';
+      }
+
+      return `
+        <div class="application synced-pc-project"
+             data-id="DB-${p.id}"
+             data-project-id="${p.id}"
+             data-code="${escAttr(pCode)}"
+             data-lat="${p.latitude || 37.5284}"
+             data-lon="${p.longitude || 126.9328}"
+             data-title="${escAttr(p.title || place)}"
+             data-purpose="${escAttr(purpose)}"
+             data-place="${escAttr(place)}"
+             data-zone="${escAttr(zoneTxt)}"
+             data-suitability="${suit}"
+             data-score="${score}"
+             data-date="${escAttr(dateStr)}"
+             data-time="${escAttr(timeStr)}"
+             data-drone="DJI Mini 4 Pro (249g 경량)"
+             data-intent="${escAttr(intent)}"
+             data-concept="${escAttr(concept)}"
+             data-camera="${escAttr(cameraStr)}"
+             data-tags="DB실시간연동,${escAttr(techs.replace(/\s+/g, ''))},150m고도준수">
+          <div>
+            <h3>${escAttr(p.title || place)}</h3>
+            <p>${escAttr(purpose)} · ${escAttr(place)} · ${escAttr(dateStr)}</p>
+          </div>
+          <div style="display:flex; align-items:center; gap:5px; flex-shrink:0;">
+            <span class="badge" style="background:${badgeBg}; color:${badgeCol};">${badgeTxt}</span>
+            <button type="button" title="프로젝트 삭제" onclick="event.stopPropagation(); deleteSyncedProject(${p.id}, '${String(p.title || place).replace(/'/g, "\\'").replace(/"/g, '&quot;')}')" style="background:#fee2e2; color:#b91c1c; border:1px solid #fecaca; border-radius:6px; padding:3px 7px; font-size:11px; font-weight:700; cursor:pointer;">🗑️</button>
+          </div>
+          <span class="arrow">›</span>
+        </div>
+      `;
+    }).join('');
+
+    attachApplicationClickHandlers();
+
+    if (autoSelectLatest) {
+      const firstSynced = container.querySelector('.application');
+      if (firstSynced) {
+        document.querySelectorAll('.application').forEach(c => c.classList.remove('selected'));
+        firstSynced.classList.add('selected');
+        updateAiPlanSummary(firstSynced);
+      } else {
+        const firstDefault = document.querySelector('#myApplicationsCard .application');
+        if (firstDefault) {
+          document.querySelectorAll('.application').forEach(c => c.classList.remove('selected'));
+          firstDefault.classList.add('selected');
+          updateAiPlanSummary(firstDefault);
+        }
+      }
+    }
+  } catch (err) {
+    console.warn('모바일 PC 연동 프로젝트 조회 오류:', err);
+  }
+}
+
+async function deleteSyncedProject(projectId, title) {
+  if (!confirm(`'${title}' 촬영 프로젝트를 삭제하시겠습니까?\n(PC 대시보드에서도 함께 삭제됩니다)`)) return;
+
+  const base = getApiBaseUrl();
+  const authToken = localStorage.getItem('sky_auth_token');
+  const headers = {};
+  if (authToken) headers['Authorization'] = `Bearer ${authToken}`;
+
+  try {
+    const res = await fetch(`${base}/api/common/projects/${projectId}`, {
+      method: 'DELETE',
+      headers
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(data.detail || `삭제 실패 (${res.status})`);
+
+    toast(`🗑️ '${title}' 촬영 프로젝트가 삭제되었습니다.`);
+    await loadSyncedProjectsFromServer(true);
+  } catch (err) {
+    toast(`⚠️ 삭제 오류: ${err.message}`);
+  }
+}
+
+loadSyncedProjectsFromServer(true);
+
 const btnLaunchCam = $('btnLaunchCameraWithApp');
 if (btnLaunchCam) {
   btnLaunchCam.onclick = () => {
@@ -911,6 +1010,341 @@ document.querySelector('#videoFile').onchange = e => {
 };
 
 /* =================================================== */
+/* 4-1. 모바일 현장 이미지/영상 사전 업로드 & AI 장면 분석 컨트롤러 */
+/* =================================================== */
+let mobileStagedFrames = [];
+let mobileStagedRawFile = null;
+let mobileLastFieldAnalysis = null;
+
+function getSelectedMobileProjectInfo() {
+  const sel = document.querySelector('.application.selected');
+  const rawId = sel ? (sel.dataset.projectId || sel.dataset.id || '1') : '1';
+  const projectId = parseInt(String(rawId).replace(/\D/g, ''), 10) || 1;
+  const projectCode = sel ? (sel.dataset.code || sel.dataset.projectId || sel.dataset.id || String(projectId)) : String(projectId);
+  const sceneIntent = sel ? (sel.dataset.intent || sel.dataset.concept || '') : '';
+  return { projectId, projectCode, sceneIntent };
+}
+
+function compressImageToDataUrl(imgSource, maxW = 320, maxH = 200, quality = 0.62) {
+  const canvas = document.createElement('canvas');
+  const srcW = imgSource.videoWidth || imgSource.naturalWidth || imgSource.width || 640;
+  const srcH = imgSource.videoHeight || imgSource.naturalHeight || imgSource.height || 360;
+  const scale = Math.min(maxW / srcW, maxH / srcH, 1.0);
+  canvas.width = Math.max(120, Math.round(srcW * scale));
+  canvas.height = Math.max(80, Math.round(srcH * scale));
+  const ctx = canvas.getContext('2d');
+  ctx.drawImage(imgSource, 0, 0, canvas.width, canvas.height);
+  return canvas.toDataURL('image/jpeg', quality);
+}
+
+function loadImageFileAsCompressedFrame(file, seq, total) {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => {
+      const img = new Image();
+      img.onload = () => {
+        try {
+          const dataUrl = compressImageToDataUrl(img, 320, 200, 0.62);
+          resolve({
+            seq,
+            ratio: total === 1 ? 0.5 : Number(((seq - 1) / Math.max(1, total - 1)).toFixed(2)),
+            label: `현장 이미지 #${seq}`,
+            mime_type: 'image/jpeg',
+            base64: dataUrl
+          });
+        } catch (err) {
+          reject(err);
+        }
+      };
+      img.onerror = () => reject(new Error('이미지 디코딩에 실패했습니다.'));
+      img.src = reader.result;
+    };
+    reader.onerror = () => reject(new Error('이미지 파일을 읽을 수 없습니다.'));
+    reader.readAsDataURL(file);
+  });
+}
+
+function extractMobileVideoKeyframes(file) {
+  return new Promise((resolve, reject) => {
+    const video = document.createElement('video');
+    video.preload = 'metadata';
+    video.muted = true;
+    video.playsInline = true;
+    const blobUrl = URL.createObjectURL(file);
+    video.src = blobUrl;
+
+    video.onloadedmetadata = async () => {
+      try {
+        const duration = (isFinite(video.duration) && video.duration > 0.2) ? video.duration : 6.0;
+        const ratios = [0.15, 0.50, 0.85];
+        const frames = [];
+        for (let i = 0; i < ratios.length; i++) {
+          const r = ratios[i];
+          const targetT = Math.min(Math.max(0.05, duration * r), Math.max(0.1, duration - 0.1));
+          await new Promise((resSeek) => {
+            const onSeeked = () => {
+              video.removeEventListener('seeked', onSeeked);
+              resSeek();
+            };
+            video.addEventListener('seeked', onSeeked);
+            video.currentTime = targetT;
+          });
+          const dataUrl = compressImageToDataUrl(video, 320, 180, 0.6);
+          frames.push({
+            seq: i + 1,
+            ratio: r,
+            label: `영상 프레임 #${i + 1} (${Math.round(r * 100)}%)`,
+            mime_type: 'image/jpeg',
+            base64: dataUrl
+          });
+        }
+        URL.revokeObjectURL(blobUrl);
+        resolve(frames);
+      } catch (err) {
+        URL.revokeObjectURL(blobUrl);
+        reject(err);
+      }
+    };
+    video.onerror = () => {
+      URL.revokeObjectURL(blobUrl);
+      reject(new Error('브라우저에서 해당 영상 코덱을 디코딩할 수 없습니다. 이미지(JPG/PNG) 또는 H.264 MP4를 선택해 주세요.'));
+    };
+  });
+}
+
+function renderMobileFieldPreviews() {
+  const strip = $('mobileFieldPreviewStrip');
+  const infoEl = $('mobileFieldFileInfo');
+  const badge = $('mobileFieldStatusBadge');
+  const btnAnalyze = $('btnMobileFieldAnalyze');
+  const btnReset = $('btnMobileFieldReset');
+
+  if (!mobileStagedFrames.length) {
+    if (strip) { strip.style.display = 'none'; strip.innerHTML = ''; }
+    if (btnAnalyze) { btnAnalyze.disabled = true; btnAnalyze.style.opacity = '0.55'; }
+    if (btnReset) btnReset.style.display = 'none';
+    if (badge) { badge.textContent = '자료 대기 중'; badge.style.background = '#f1f5f9'; badge.style.color = '#475569'; }
+    if (infoEl) infoEl.textContent = '※ 이미지를 선택하거나 영상을 올리면 자동으로 대표 프레임(15%, 50%, 85%)을 추출·경량화하여 AI 분석에 전달합니다.';
+    return;
+  }
+
+  let totalBytes = 0;
+  mobileStagedFrames.forEach(f => {
+    const b64 = (f.base64.split(',')[1] || f.base64);
+    totalBytes += Math.round((b64.length * 3) / 4);
+  });
+  const totalKb = (totalBytes / 1024).toFixed(1);
+
+  if (strip) {
+    strip.style.display = 'flex';
+    strip.innerHTML = mobileStagedFrames.map(f => `
+      <div style="flex:0 0 104px; background:#fff; border:1px solid #cbd5e1; border-radius:8px; overflow:hidden; text-align:center;">
+        <img src="${f.base64}" alt="${f.label}" style="width:104px; height:64px; object-fit:cover; display:block;">
+        <div style="font-size:10px; color:#475569; font-weight:700; padding:3px 4px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">${f.label}</div>
+      </div>
+    `).join('');
+  }
+  if (infoEl) {
+    infoEl.innerHTML = `<span style="color:#059669; font-weight:700;">✓ ${mobileStagedFrames.length}장 프레임 준비 완료 (총 ${totalKb}KB)</span> · 아래 버튼을 눌러 AI 현장 분석을 시작하세요.`;
+  }
+  if (badge) {
+    badge.textContent = `프레임 ${mobileStagedFrames.length}장 준비`;
+    badge.style.background = '#dbeafe';
+    badge.style.color = '#1d4ed8';
+  }
+  if (btnAnalyze) { btnAnalyze.disabled = false; btnAnalyze.style.opacity = '1'; }
+  if (btnReset) btnReset.style.display = 'inline-block';
+}
+
+function dataUrlToBlob(dataUrl) {
+  const parts = dataUrl.split(',');
+  const mime = (parts[0].match(/:(.*?);/) || [])[1] || 'image/jpeg';
+  const bin = atob(parts[1]);
+  const arr = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) arr[i] = bin.charCodeAt(i);
+  return new Blob([arr], { type: mime });
+}
+
+$('mobileFieldImagesInput')?.addEventListener('change', async (e) => {
+  const files = Array.from(e.target.files || []).slice(0, 3);
+  if (!files.length) return;
+  const infoEl = $('mobileFieldFileInfo');
+  if (infoEl) infoEl.textContent = `⏳ 현장 이미지 ${files.length}장을 최적화하는 중...`;
+  try {
+    mobileStagedRawFile = files[0];
+    const frames = [];
+    for (let i = 0; i < files.length; i++) {
+      frames.push(await loadImageFileAsCompressedFrame(files[i], i + 1, files.length));
+    }
+    mobileStagedFrames = frames;
+    renderMobileFieldPreviews();
+    toast(`🖼️ 현장 이미지 ${frames.length}장이 준비되었습니다.`);
+  } catch (err) {
+    toast(`이미지 로드 오류: ${err.message}`);
+  }
+});
+
+$('mobileFieldVideoInput')?.addEventListener('change', async (e) => {
+  const file = e.target.files && e.target.files[0];
+  if (!file) return;
+  const infoEl = $('mobileFieldFileInfo');
+  if (infoEl) infoEl.textContent = `⏳ 영상(${file.name})에서 15%, 50%, 85% 대표 프레임을 추출 중...`;
+  try {
+    mobileStagedRawFile = file;
+    mobileStagedFrames = await extractMobileVideoKeyframes(file);
+    renderMobileFieldPreviews();
+    toast('🎞️ 현장 영상에서 대표 프레임 3장을 추출했습니다.');
+  } catch (err) {
+    if (infoEl) infoEl.innerHTML = `<span style="color:#dc2626; font-weight:700;">⚠️ ${err.message}</span>`;
+    toast(`영상 추출 오류: ${err.message}`);
+  }
+});
+
+$('btnMobileFieldReset')?.addEventListener('click', () => {
+  mobileStagedFrames = [];
+  mobileStagedRawFile = null;
+  mobileLastFieldAnalysis = null;
+  if ($('mobileFieldImagesInput')) $('mobileFieldImagesInput').value = '';
+  if ($('mobileFieldVideoInput')) $('mobileFieldVideoInput').value = '';
+  if ($('mobileFieldAnalysisResult')) $('mobileFieldAnalysisResult').style.display = 'none';
+  renderMobileFieldPreviews();
+});
+
+$('btnMobileFieldAnalyze')?.addEventListener('click', async () => {
+  if (!mobileStagedFrames.length) {
+    toast('먼저 현장 이미지 또는 영상을 선택해 주세요.');
+    return;
+  }
+
+  const btn = $('btnMobileFieldAnalyze');
+  const badge = $('mobileFieldStatusBadge');
+  const resultBox = $('mobileFieldAnalysisResult');
+  const { projectId, projectCode, sceneIntent } = getSelectedMobileProjectInfo();
+  const base = getApiBaseUrl();
+  const authToken = localStorage.getItem('sky_auth_token');
+  const authHeaders = {};
+  if (authToken) authHeaders['Authorization'] = `Bearer ${authToken}`;
+
+  btn.disabled = true;
+  btn.textContent = '⏳ Gemini Vision 현장 분석 및 경로 생성 중...';
+  if (badge) {
+    badge.textContent = 'AI 분석 중...';
+    badge.style.background = '#fef3c7';
+    badge.style.color = '#92400e';
+  }
+
+  try {
+    // 1) 대표 프레임을 프로젝트 장소 에셋(LocationAsset)으로 물리 업로드
+    const formData = new FormData();
+    const firstBlob = dataUrlToBlob(mobileStagedFrames[0].base64);
+    formData.append('file', firstBlob, `field_prescan_${Date.now()}.jpg`);
+    formData.append('asset_type', mobileStagedRawFile && mobileStagedRawFile.type.startsWith('video/') ? 'SHORT_VIDEO' : 'CAMERA_FRAME');
+    formData.append('is_common', 'false');
+
+    const upRes = await fetch(`${base}/api/mobile/projects/${projectId}/assets/upload`, {
+      method: 'POST',
+      headers: authHeaders,
+      body: formData
+    });
+    const upData = await upRes.json();
+    if (!upRes.ok) throw new Error(upData.detail || `에셋 업로드 실패 (${upRes.status})`);
+
+    const assetId = upData.asset_id || upData.id;
+    const resolvedPid = upData.project_id || projectId;
+
+    // 2) 추출/선택된 1~3장 프레임으로 Gemini Vision 종합 분석 + 5대 기법 추천 + GPS 경로 생성
+    const anRes = await fetch(`${base}/api/mobile/projects/${resolvedPid}/assets/${assetId}/analyze-keyframes`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', ...authHeaders },
+      body: JSON.stringify({
+        keyframes: mobileStagedFrames,
+        scene_intent: sceneIntent || undefined
+      })
+    });
+    const anData = await anRes.json();
+    if (!anRes.ok) throw new Error(anData.detail || `AI 장면 분석 실패 (${anRes.status})`);
+
+    const analysis = anData.analysis || {};
+    const pre = analysis.pre_video_analysis || {};
+    const techRec = anData.technique_recommendation || analysis.technique_recommendation || {};
+    const recPath = anData.recommended_path || analysis.recommended_path || {};
+    const recComp = pre.recommended_composition || {};
+    const topTech = techRec.recommended_technique || 'FORWARD';
+    const topScore = (techRec.scores && techRec.scores[topTech]) ? techRec.scores[topTech] : 88;
+    const wps = recPath.waypoints || [];
+
+    mobileLastFieldAnalysis = {
+      projectId: resolvedPid,
+      projectCode,
+      assetId,
+      topTech,
+      compositionName: recComp.composition_name || '3x3 삼분할 황금비율 구도',
+      title: analysis.title || analysis.name || '현장 사전 분석 완료',
+      summary: analysis.summary || '',
+      waypoints: wps,
+      totalDistanceM: recPath.total_distance_m || 0
+    };
+
+    // 결과 UI 렌더링
+    if ($('mfResTitle')) $('mfResTitle').textContent = `✓ ${mobileLastFieldAnalysis.title}`;
+    if ($('mfResModelBadge')) {
+      $('mfResModelBadge').textContent = anData.model_used === 'cv_edge_fallback' ? 'CV 현장 분석' : `Gemini Vision (${anData.model_used || 'AI'})`;
+    }
+    if ($('mfResSummary')) {
+      $('mfResSummary').textContent = `${analysis.scene_type ? '[' + analysis.scene_type + '] ' : ''}${analysis.lighting ? '(' + analysis.lighting + ') ' : ''}${analysis.summary || '현장 분석이 완료되었습니다.'}`;
+    }
+    if ($('mfResTechnique')) $('mfResTechnique').textContent = `${topTech} (${topScore}점)`;
+    if ($('mfResComposition')) $('mfResComposition').textContent = mobileLastFieldAnalysis.compositionName;
+    if ($('mfResPath')) {
+      $('mfResPath').textContent = wps.length > 0
+        ? `웨이포인트 ${wps.length}개 · ${recPath.total_distance_m || 0}m`
+        : (recPath.requires_walking === false ? '제자리 파노라마 회전' : '현장 GPS 수신 후 자동 생성');
+    }
+
+    const hazardsEl = $('mfResHazards');
+    const hazards = pre.visual_hazards || [];
+    if (hazardsEl) {
+      if (hazards.length > 0) {
+        hazardsEl.style.display = 'block';
+        hazardsEl.innerHTML = `<b>⚠️ 시각적 주의 요소:</b> ${hazards.join(' · ')}`;
+      } else {
+        hazardsEl.style.display = 'none';
+      }
+    }
+
+    if (resultBox) resultBox.style.display = 'block';
+    if (badge) {
+      badge.textContent = 'AI 분석 완료 ✓';
+      badge.style.background = '#dcfce7';
+      badge.style.color = '#15803d';
+    }
+    toast(`🎉 현장 AI 분석 완료! 추천 기법: ${topTech} · 이제 실시간 구도 가이드를 시작하세요.`);
+  } catch (err) {
+    console.error('모바일 현장 사전 분석 오류:', err);
+    if (badge) {
+      badge.textContent = '분석 오류';
+      badge.style.background = '#fee2e2';
+      badge.style.color = '#b91c1c';
+    }
+    toast(`⚠️ 분석 실패: ${err.message}`);
+  } finally {
+    btn.disabled = false;
+    btn.textContent = '🤖 Gemini Vision 현장 분석 및 구도·경로 생성';
+  }
+});
+
+$('btnStartGuideFromFieldAnalysis')?.addEventListener('click', () => {
+  const { projectCode } = getSelectedMobileProjectInfo();
+  const info = mobileLastFieldAnalysis || {};
+  try {
+    sessionStorage.setItem('sky_prescan_result', JSON.stringify(info));
+  } catch (e) {}
+  const tech = info.topTech || 'FORWARD';
+  const aid = info.assetId ? `&asset_id=${info.assetId}` : '';
+  window.location.href = `camera.html?project_code=${encodeURIComponent(info.projectCode || projectCode)}&technique=${encodeURIComponent(tech)}${aid}&from_prescan=1&token=mobile_launch`;
+});
+
+/* =================================================== */
 /* 5. 커뮤니티 실시간 개인화 영상 추천 & 상호작용 엔진 연동 */
 /* =================================================== */
 let currentCommunitySort = 'recommended';
@@ -924,6 +1358,21 @@ function getCommunityAuthHeaders() {
   return headers;
 }
 
+function extractYouTubeId(url) {
+  if (!url || typeof url !== 'string') return null;
+  const patterns = [
+    /youtube\.com\/shorts\/([a-zA-Z0-9_-]{11})/,
+    /youtube\.com\/watch\?v=([a-zA-Z0-9_-]{11})/,
+    /youtu\.be\/([a-zA-Z0-9_-]{11})/,
+    /youtube\.com\/embed\/([a-zA-Z0-9_-]{11})/
+  ];
+  for (const p of patterns) {
+    const m = url.match(p);
+    if (m && m[1]) return m[1];
+  }
+  return null;
+}
+
 // 1. 영상 목록 불러오기 (추천순 / 인기순 / 최신순 / 기법별 필터)
 async function fetchCommunityVideos(sortMode, techniqueFilter) {
   currentCommunitySort = sortMode || currentCommunitySort || 'recommended';
@@ -933,7 +1382,7 @@ async function fetchCommunityVideos(sortMode, techniqueFilter) {
 
   const base = getApiBaseUrl();
   try {
-    let url = `${base}/api/community/videos?sort=${currentCommunitySort}&limit=20`;
+    let url = `${base}/api/community/videos?sort=${currentCommunitySort}&limit=50`;
     if (currentCommunityTechnique) {
       url += `&technique=${encodeURIComponent(currentCommunityTechnique)}`;
     }
@@ -978,18 +1427,26 @@ function renderCommunityVideos(videos) {
     const likeIcon = v.is_liked ? '♥' : '♡';
     const saveBtnClass = v.is_saved ? 'save-btn saved' : 'save-btn';
     const saveText = v.is_saved ? '★ 저장됨' : '☆ 저장';
+    const ytId = extractYouTubeId(v.url);
+    const ytThumbHtml = ytId
+      ? `<img src="https://img.youtube.com/vi/${ytId}/hqdefault.jpg" alt="${v.title.replace(/"/g, '&quot;')}" loading="lazy" onerror="this.style.display='none'" style="position:absolute; inset:0; width:100%; height:100%; object-fit:cover; z-index:0;">
+         <span style="position:absolute; top:8px; left:8px; background:rgba(220,38,38,0.9); color:#fff; font-size:9.5px; font-weight:800; padding:2px 6px; border-radius:6px; z-index:2; letter-spacing:0.2px;">▶ Shorts</span>`
+      : '';
+    const safeTitle = v.title.replace(/'/g, "\\'");
+    const safeUrl = (v.url || '').replace(/'/g, "\\'");
 
     return `
       <article class="video-card" data-video-id="${v.id}">
-        <div class="video-thumb ${bgClass}" onclick="handleVideoPlay(${v.id}, '${v.title.replace(/'/g, "\\'")}', '${v.url}')">
-          <div class="play">▶</div>
-          <span style="position:absolute; top:8px; right:8px; background:rgba(15,23,42,0.75); color:#6ee7b7; font-size:10px; font-weight:800; padding:2px 7px; border-radius:12px; backdrop-filter:blur(4px);">
+        <div class="video-thumb ${bgClass}" style="overflow:hidden;" onclick="handleVideoPlay(${v.id}, '${safeTitle}', '${safeUrl}')">
+          ${ytThumbHtml}
+          <div class="play" style="position:relative; z-index:2;">▶</div>
+          <span style="position:absolute; top:8px; right:8px; background:rgba(15,23,42,0.78); color:#6ee7b7; font-size:10px; font-weight:800; padding:2px 7px; border-radius:12px; backdrop-filter:blur(4px); z-index:2;">
             🎯 추천 ${scorePct}%
           </span>
         </div>
         <div class="video-info">
           <div>
-            <h3 onclick="handleVideoPlay(${v.id}, '${v.title.replace(/'/g, "\\'")}', '${v.url}')">${v.title}</h3>
+            <h3 onclick="handleVideoPlay(${v.id}, '${safeTitle}', '${safeUrl}')">${v.title}</h3>
             <p style="margin:0 0 6px 0; font-size:11px; color:#475569;">
               <span style="background:#f1f5f9; padding:2px 6px; border-radius:4px; font-weight:600;">#${v.background}</span>
               <span style="background:#f1f5f9; padding:2px 6px; border-radius:4px; font-weight:600;">#${v.time_slot}</span>
@@ -1165,34 +1622,72 @@ async function fetchUserPreferenceStats() {
   }
 }
 
-// 8. 비디오 플레이어 모달
+// 8. 비디오 플레이어 모달 (YouTube Shorts 임베드 + 일반 MP4 자동 지원)
+function closeVideoPlayerModal() {
+  const modal = $('mVideoModal');
+  if (modal) modal.style.display = 'none';
+  const player = $('mVideoPlayer');
+  if (player) {
+    player.pause();
+    player.removeAttribute('src');
+    player.load();
+  }
+  const ytFrame = $('mYoutubeFrame');
+  if (ytFrame) ytFrame.src = '';
+}
+
 function openVideoPlayerModal(title, url) {
   let modal = $('mVideoModal');
   if (!modal) {
     modal = document.createElement('div');
     modal.id = 'mVideoModal';
     modal.style.cssText = 'position:fixed; inset:0; background:rgba(0,0,0,0.85); z-index:999999; display:flex; justify-content:center; align-items:center; padding:16px; backdrop-filter:blur(5px);';
+    modal.addEventListener('click', (e) => {
+      if (e.target === modal) closeVideoPlayerModal();
+    });
     modal.innerHTML = `
-      <div style="background:#0f172a; border-radius:16px; width:100%; max-width:540px; overflow:hidden; box-shadow:0 25px 50px rgba(0,0,0,0.5); border:1px solid rgba(255,255,255,0.15);">
-        <div style="padding:12px 16px; display:flex; justify-content:space-between; align-items:center; border-bottom:1px solid rgba(255,255,255,0.1);">
-          <strong id="mVideoModalTitle" style="color:#fff; font-size:13px; font-weight:700;">영상 시청</strong>
-          <button type="button" onclick="$('mVideoModal').style.display='none'; $('mVideoPlayer').pause();" style="background:transparent; border:none; color:#94a3b8; font-size:20px; font-weight:bold; cursor:pointer;">✕</button>
+      <div style="background:#0f172a; border-radius:16px; width:100%; max-width:460px; overflow:hidden; box-shadow:0 25px 50px rgba(0,0,0,0.5); border:1px solid rgba(255,255,255,0.15);">
+        <div style="padding:12px 16px; display:flex; justify-content:space-between; align-items:center; border-bottom:1px solid rgba(255,255,255,0.1); gap:8px;">
+          <strong id="mVideoModalTitle" style="color:#fff; font-size:13px; font-weight:700; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">영상 시청</strong>
+          <button type="button" onclick="closeVideoPlayerModal()" style="background:transparent; border:none; color:#94a3b8; font-size:20px; font-weight:bold; cursor:pointer; flex-shrink:0;">✕</button>
         </div>
-        <div style="background:#000; display:flex; justify-content:center; align-items:center;">
-          <video id="mVideoPlayer" controls playsinline style="width:100%; max-height:360px;"></video>
+        <div id="mVideoStage" style="background:#000; display:flex; justify-content:center; align-items:center; position:relative;">
+          <video id="mVideoPlayer" controls playsinline style="width:100%; max-height:380px; display:none;"></video>
+          <iframe id="mYoutubeFrame" src="" title="YouTube Video Player" frameborder="0" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" allowfullscreen style="width:100%; height:480px; max-height:68vh; display:none; border:0;"></iframe>
         </div>
-        <div style="padding:12px 16px; font-size:11px; color:#94a3b8; text-align:center;">
-          ✅ 시청 로그가 기록되어 사용자 맞춤 추천 점수에 반영되었습니다.
+        <div style="padding:10px 16px; font-size:11px; color:#94a3b8; display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap;">
+          <span>✅ 시청 로그가 취향 추천 점수에 반영되었습니다.</span>
+          <a id="mYoutubeExtLink" href="#" target="_blank" rel="noopener noreferrer" style="display:none; color:#60a5fa; font-weight:700; text-decoration:none; white-space:nowrap;">↗ YouTube에서 보기</a>
         </div>
       </div>
     `;
     document.body.appendChild(modal);
   }
+
   $('mVideoModalTitle').textContent = title;
   const player = $('mVideoPlayer');
-  player.src = url || 'https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/ForBiggerBlazes.mp4';
+  const ytFrame = $('mYoutubeFrame');
+  const extLink = $('mYoutubeExtLink');
+  const ytId = extractYouTubeId(url);
+
+  if (ytId) {
+    player.pause();
+    player.style.display = 'none';
+    ytFrame.src = `https://www.youtube.com/embed/${ytId}?autoplay=1&rel=0&playsinline=1`;
+    ytFrame.style.display = 'block';
+    if (extLink) {
+      extLink.href = url || `https://www.youtube.com/shorts/${ytId}`;
+      extLink.style.display = 'inline-block';
+    }
+  } else {
+    ytFrame.src = '';
+    ytFrame.style.display = 'none';
+    if (extLink) extLink.style.display = 'none';
+    player.style.display = 'block';
+    player.src = url || 'https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/ForBiggerBlazes.mp4';
+    player.play().catch(() => {});
+  }
   modal.style.display = 'flex';
-  player.play().catch(() => {});
 }
 
 // 이벤트 리스너 바인딩

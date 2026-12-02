@@ -41,15 +41,24 @@ except Exception:
 
 class MobileService:
     @staticmethod
-    def get_mobile_projects(db: Session) -> List[ShootingProject]:
-        # 모바일 '내 촬영 신청 목록' 4대 기본 프로젝트(한강 수변, 용산, 졸업식 캠퍼스, 제주 성산일출봉)만 반환
-        allowed_keywords = ["한강 수변", "용산", "졸업식 캠퍼스", "성산일출봉"]
-        all_projects = db.query(ShootingProject).order_by(ShootingProject.id.asc()).all()
-        filtered = [
-            p for p in all_projects
-            if any(k in (p.title or "") or k in (p.place_name or "") for k in allowed_keywords)
-        ]
-        return filtered
+    def get_mobile_projects(db: Session, user_id: Optional[int] = None) -> List[ShootingProject]:
+        # PC/모바일에서 실제 등록된 촬영 프로젝트(최신순) + 4대 기본 프로젝트 반환 (내부 단위테스트 PRJ-P8/P9/P10 제외)
+        all_projects = db.query(ShootingProject).order_by(ShootingProject.id.desc()).all()
+        default_codes = {"DRONE_001", "DRONE_002", "DRONE_003", "DRONE_004"}
+        user_created = []
+        defaults = []
+        for p in all_projects:
+            code = (p.project_code or "").upper()
+            if code.startswith(("PRJ-P8", "PRJ-P9", "PRJ-P10")):
+                continue
+            if code in default_codes:
+                defaults.append(p)
+                continue
+            if user_id is not None and p.user_id not in (None, user_id):
+                continue
+            user_created.append(p)
+        defaults.sort(key=lambda x: x.id)
+        return user_created + defaults
 
     @staticmethod
     def get_mobile_project_detail(db: Session, project_id: int) -> Dict[str, Any]:

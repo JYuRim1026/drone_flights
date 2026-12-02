@@ -17,7 +17,23 @@ class CommonService:
         return project
 
     @staticmethod
-    def create_project(db: Session, project_in: ShootingProjectCreate) -> ShootingProject:
+    def list_projects(db: Session, user_id: int = None):
+        """PC/모바일 공통: 내부 자동화 테스트(PRJ-P8/P9/P10)를 제외한 실제 촬영 프로젝트 목록 반환 (최신순)"""
+        all_projects = db.query(ShootingProject).order_by(ShootingProject.id.desc()).all()
+        default_codes = {"DRONE_001", "DRONE_002", "DRONE_003", "DRONE_004"}
+        results = []
+        for p in all_projects:
+            code = (p.project_code or "").upper()
+            if code.startswith(("PRJ-P8", "PRJ-P9", "PRJ-P10")):
+                continue
+            if user_id is not None:
+                if p.user_id not in (None, user_id) and code not in default_codes:
+                    continue
+            results.append(p)
+        return results
+
+    @staticmethod
+    def create_project(db: Session, project_in: ShootingProjectCreate, user_id: int = None) -> ShootingProject:
         lat = project_in.latitude
         lon = project_in.longitude
         if not lat or not lon:
@@ -38,6 +54,7 @@ class CommonService:
         purpose = project_in.shooting_purpose
 
         new_proj = ShootingProject(
+            user_id=user_id,
             title=project_in.title,
             project_name=project_in.title,
             place_name=project_in.place_name,
@@ -102,6 +119,48 @@ class CommonService:
         db.commit()
         db.refresh(project)
         return project
+
+    @staticmethod
+    def delete_project(db: Session, project_id: int, user_id: int = None) -> dict:
+        from backend.models.models import (
+            ShootingAnalysis,
+            ShootingPath,
+            LocationAsset,
+            ProjectCommonPath,
+            PersonalizedShootingPath,
+            ShootingCaseStudy
+        )
+
+        project = db.query(ShootingProject).filter(
+            (ShootingProject.id == project_id) | (ShootingProject.project_id == project_id)
+        ).first()
+        if not project:
+            raise HTTPException(status_code=404, detail="삭제할 촬영 프로젝트를 찾을 수 없습니다.")
+
+        if user_id is not None and project.user_id is not None and project.user_id != user_id:
+            raise HTTPException(status_code=403, detail="본인이 생성한 촬영 프로젝트만 삭제할 수 있습니다.")
+
+        pid = project.id
+        p_code = project.project_code
+        p_title = project.title or project.project_name
+
+        # 하위 연관 레코드 안전 정리 후 프로젝트 삭제
+        db.query(ShootingCaseStudy).filter(ShootingCaseStudy.project_id == pid).update({"project_id": None})
+        db.query(PersonalizedShootingPath).filter(PersonalizedShootingPath.project_id == pid).delete()
+        db.query(ProjectCommonPath).filter(ProjectCommonPath.project_id == pid).delete()
+        db.query(LocationAsset).filter(LocationAsset.project_id == pid).delete()
+        db.query(ShootingPath).filter(ShootingPath.project_id == pid).delete()
+        db.query(ShootingAnalysis).filter(ShootingAnalysis.project_id == pid).delete()
+        db.delete(project)
+        db.commit()
+
+        return {
+            "status": "deleted",
+            "deleted_project_id": pid,
+            "project_code": p_code,
+            "title": p_title,
+            "message": f"촬영 프로젝트 '{p_title}'이(가) 삭제되었습니다."
+        }
 
     @staticmethod
     def get_current_weather(lat: float, lon: float, location_name: str) -> WeatherResponse:
