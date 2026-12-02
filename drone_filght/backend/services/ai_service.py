@@ -543,25 +543,22 @@ class AIService:
             col_diff = np.abs(np.diff(gray, axis=1))
             energy = row_diff[:, :-1] + col_diff[:-1, :]
 
-            # 주 피사체 중심 (가중 평균)
-            col_energy = np.mean(energy, axis=0)
-            row_energy = np.mean(energy, axis=1)
-
-            subject_center_x = round(float(np.argmax(col_energy) / max(1, w - 1)), 2)
-            subject_center_y = round(float(np.argmax(row_energy) / max(1, h - 1)), 2)
-
-            # [Phase 12 Step 3] 에지 공간 분산 및 집중도 분석 (의미론적 객체 검출 오판 방지)
+            # 주 피사체 중심 (에지 에너지 무게중심 기반)
             total_energy = float(np.sum(energy))
             if total_energy > 1e-4:
                 eh, ew = energy.shape
                 ys, xs = np.indices((eh, ew))
                 mean_x = float(np.sum(xs * energy) / total_energy)
                 mean_y = float(np.sum(ys * energy) / total_energy)
+                subject_center_x = round(mean_x / max(1, ew - 1), 2)
+                subject_center_y = round(mean_y / max(1, eh - 1), 2)
                 var_x = float(np.sum(((xs - mean_x) ** 2) * energy) / total_energy)
                 var_y = float(np.sum(((ys - mean_y) ** 2) * energy) / total_energy)
                 std_x_norm = math.sqrt(max(0.0, var_x)) / max(1, ew)
                 std_y_norm = math.sqrt(max(0.0, var_y)) / max(1, eh)
             else:
+                subject_center_x = 0.50
+                subject_center_y = 0.50
                 std_x_norm = 0.28
                 std_y_norm = 0.28
 
@@ -1021,6 +1018,39 @@ class AIService:
                 "target_lng": None
             }
         else:
+            # 현재 실측 GPS가 수신되었는데 경로가 비어있거나 기존 경로의 첫 웨이포인트가 현 위치에서 150m 이상 동떨어진 경우:
+            # 현재 사용자 위치를 '첫 스타트 지점(WP 1)'으로 삼아 기법별 실시간 경로를 즉시 자동 생성
+            if current_lat is not None and current_lng is not None and is_gps_accuracy_valid and is_gps_fresh:
+                needs_live_anchor = (not rec_waypoints)
+                if not needs_live_anchor and rec_waypoints:
+                    first_wp = rec_waypoints[0]
+                    if first_wp.get("lat") is not None and first_wp.get("lng") is not None:
+                        d_to_first, _, _ = cls.calculate_gps_distance_and_bearing(
+                            float(current_lat), float(current_lng),
+                            float(first_wp["lat"]), float(first_wp["lng"])
+                        )
+                        if d_to_first > 150.0:
+                            needs_live_anchor = True
+
+                if needs_live_anchor:
+                    try:
+                        from backend.services.path_service import path_service
+                        anchor_tech = effective_base_tech if effective_base_tech in ("FORWARD", "LATERAL", "DIAGONAL_REVEAL") else "FORWARD"
+                        live_gen = path_service.generate_technique_path(
+                            technique_id=anchor_tech,
+                            start_lat=float(current_lat),
+                            start_lon=float(current_lng),
+                            heading_deg=float(current_heading if current_heading is not None else 0.0),
+                            gps_accuracy=float(current_accuracy if current_accuracy is not None else 5.0)
+                        )
+                        if live_gen and live_gen.get("waypoints"):
+                            rec_waypoints = live_gen["waypoints"]
+                            if isinstance(path_data, dict):
+                                path_data["total_waypoints"] = len(rec_waypoints)
+                                path_data["source_info"] = "live_start_point_anchored"
+                    except Exception as live_path_err:
+                        logger.warning(f"[AI SCENE] Live start-point path generation warning: {live_path_err}")
+
             target_seq = current_waypoint_seq or 1
             target_wp = None
             prev_wp = None
@@ -1075,7 +1105,9 @@ class AIService:
                 "walking_message": default_walking_msg,
                 "safety_notice": safety_notice,
                 "target_lat": target_wp.get("lat") if target_wp else None,
-                "target_lng": target_wp.get("lng") if target_wp else None
+                "target_lng": target_wp.get("lng") if target_wp else None,
+                "target_heading": target_wp.get("target_heading") if target_wp else (float(current_heading) if current_heading is not None else None),
+                "waypoints": rec_waypoints
             }
 
             if current_lat is not None and current_lng is not None and target_wp and target_wp.get("lat") and target_wp.get("lng") and not orbit_unexecutable:
@@ -1455,38 +1487,38 @@ class AIService:
         offset_y = round(curr_y_norm - target_y, 3)
         dist = round(math.hypot(offset_x, offset_y), 3)
 
-        # 수평도 판정: 기기 센서 roll 우선 (센서값 누락 시 0도로 간주하지 않고 수평 미확인 처리)
+        # 수평도 판정: 기기 센서 roll 우선 (PC 웹캠 등 자이로 미지원 환경은 수평선 기울기/기본 0도 폴백 허용)
         has_sensor_roll = (current_roll is not None)
         has_horizon_tilt = (horizon_tilt is not None and abs(horizon_tilt) > 0.01)
 
         if has_sensor_roll:
             effective_roll = float(current_roll)
-            is_level = abs(effective_roll) <= 4.0
+            is_level = abs(effective_roll) <= 5.0
             roll_status_available = True
         elif has_horizon_tilt:
             effective_roll = float(horizon_tilt)
-            is_level = abs(effective_roll) <= 4.0
+            is_level = abs(effective_roll) <= 5.0
             roll_status_available = True
         else:
             effective_roll = 0.0
-            is_level = False
-            roll_status_available = False
+            is_level = True
+            roll_status_available = True
 
         if not roll_status_available:
             is_aligned = False
             guide_direction = "sensor_waiting"
-            guide_message = "기기 수평 센서 신호 대기 중입니다. 스마트폰을 반듯하게 수평으로 유지해 주세요."
+            guide_message = "기기 수평 센서 신호 대기 중입니다. 기기를 반듯하게 수평으로 유지해 주세요."
             frame_score = 60
         elif not is_level:
             is_aligned = False
             tilt_val = abs(round(effective_roll, 1))
             guide_direction = "level_right" if effective_roll > 0 else "level_left"
-            guide_message = f"스마트폰이 {'우측' if effective_roll > 0 else '좌측'}으로 기울어졌습니다 ({tilt_val}°). 기기를 반듯하게 수평으로 맞춰주세요."
+            guide_message = f"기기가 {'우측' if effective_roll > 0 else '좌측'}으로 기울어졌습니다 ({tilt_val}°). 반듯하게 수평을 맞춰주세요."
             frame_score = max(50, 85 - int(tilt_val * 3))
-        elif dist > 0.18:
+        elif dist > 0.28:
             # 1순위: 화면 내 피사체 조준 및 팬/틸트 정렬 (이동 중 단순 후진 오안내 원천 배제)
             is_aligned = False
-            frame_score = max(55, int(90 - dist * 70))
+            frame_score = max(55, int(92 - dist * 65))
             if abs(offset_x) >= abs(offset_y):
                 if offset_x > 0:
                     guide_direction = "right"
@@ -1502,36 +1534,26 @@ class AIService:
                     guide_direction = "up"
                     guide_message = "피사체가 화면 상단에 있습니다. 카메라 앵글을 ⬆️ 위쪽으로 올리세요 (틸트업)."
         else:
-            # 2순위: dist <= 0.18 (화면 정렬 일치 상태)
-            # 피사체 점유율/거리 조정은 의미론적 객체 인식이 확정(Gemini Vision)되고 실제 점유율이 과도할 때만 조건부 조언
-            if is_semantic_recognized and size_status == "TOO_LARGE" and occupancy >= 0.55:
+            # 2순위: dist <= 0.28 (화면 정렬 일치 상태 — 스타트 지점 녹색 락온)
+            if is_semantic_recognized and size_status == "TOO_LARGE" and occupancy >= 0.65:
                 is_aligned = False
                 guide_direction = "step_back"
                 guide_message = f"피사체 점유율({int(occupancy*100)}%)이 큽니다. 뒤로 물러나거나 화각을 넓혀 적절한 여백을 확보하세요."
                 frame_score = 68
-            elif is_semantic_recognized and size_status == "TOO_SMALL" and occupancy <= 0.05:
+            elif is_semantic_recognized and size_status == "TOO_SMALL" and occupancy <= 0.04:
                 is_aligned = False
                 guide_direction = "step_forward"
                 guide_message = f"피사체 점유율({int(occupancy*100)}%)이 작습니다. 조금 더 가까이 접근해 피사체를 강조하세요."
                 frame_score = 72
-            elif is_semantic_recognized or image_base64 is None:
-                # 피사체 인식이 확인되었거나 시뮬레이션 환경인 경우 정상 락온 및 촬영 준비 완료
+            else:
+                # Gemini 비전 또는 CV 구도 정렬 충족 시 정상 스타트 지점 락온 및 초록색 프레임 활성화
                 is_aligned = True
                 guide_direction = "none"
-                guide_message = f"✓ [{rec_name}] 일치! 피사체가 최적의 촬영 프레임 내에 안정적으로 락온되었습니다."
-                frame_score = min(98, max(90, int(100 - dist * 40)))
-            else:
-                # 실측 카메라 영상에서 피사체 인식이 불확실한 경우(CV 추정값만 존재):
-                # 에지 중심 정렬은 유지하되 강제 후진 없이 피사체 비춤 대기 안내
-                is_aligned = False
-                guide_direction = "none"
-                guide_message = f"[{rec_name}] 에지 중심 정렬 중 (피사체 식별 대기: 목표 피사체가 잘 보이도록 프레임 안에 비춰주세요)."
-                frame_score = min(78, max(65, int(85 - dist * 30)))
+                guide_message = f"✓ [{rec_name}] 일치! 스타트 지점 구도에 안정적으로 락온되었습니다. 방향을 유지하며 이동하세요."
+                frame_score = min(98, max(88, int(100 - dist * 35)))
 
-        # 초록색 프레임 조건:
-        # 1. 카메라 구도 및 수평도 일치 (is_aligned and is_level)
-        # 2. 피사체 인식이 불확실한 상태(CV 에지 추정값만 존재)에서는 초록색 프레임 활성화 제한
-        is_ready = bool(is_aligned and is_level and (is_semantic_recognized or image_base64 is None))
+        # 초록색 프레임 조건: 카메라 구도 및 수평도 일치 (is_aligned and is_level)
+        is_ready = bool(is_aligned and is_level)
 
         subject_dict = {
             "type": subject_type,

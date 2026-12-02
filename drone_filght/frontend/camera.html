@@ -1396,19 +1396,19 @@ async function requestAiSceneAnalysis(manual = false) {
 
   isAiAnalyzing = true;
 
-  // [상태 동기화] 1) 기존 녹색 프레임 및 촬영 가능 상태 즉시 초기화 (분석 중 녹색 노출 방지)
-  isCompositionReady = false;
-  liveFrame.classList.remove('ready');
-  if (targetReticle) targetReticle.classList.remove('aligned');
-  if (!isRecording) {
-    recordBtn.disabled = true;
-    recordBtn.textContent = '● 촬영 시작 (AI 분석 중...)';
+  // [상태 동기화] 최초 분석이거나 수동 재분석일 때만 녹색 상태 초기화 (자동 추적 중 녹색 깜빡임 방지)
+  if (manual || !latestAnalysisResult) {
+    isCompositionReady = false;
+    liveFrame.classList.remove('ready');
+    if (targetReticle) targetReticle.classList.remove('aligned');
+    if (!isRecording) {
+      recordBtn.disabled = true;
+      recordBtn.textContent = '● 촬영 시작 (AI 분석 중...)';
+    }
+    frameBadge.textContent = '🔄 AI 스타트 지점·구도 분석 중...';
+    frameBadge.style.background = '#2563eb';
+    updateCameraAimUI('analyzing', '카메라 프레임 내 피사체, 환경, 스타트 구도 판독 중...');
   }
-
-  // [상태 동기화] 2) 분석 진행 중 상태 표시
-  frameBadge.textContent = '🔄 AI 장면 분석 진행 중...';
-  frameBadge.style.background = '#2563eb';
-  updateCameraAimUI('analyzing', '카메라 프레임 내 피사체, 환경, 수평선 판독 중...');
 
   const fb = document.getElementById('scanFeedbackBox');
   if (fb) {
@@ -1510,10 +1510,21 @@ async function requestAiSceneAnalysis(manual = false) {
   }
 }
 
+let lockedTargetHeading = null;
+let lockedTargetPitch = null;
+
 function applyAiAnalysisToUI(analysis) {
   // Phase 10: 보행 이동 안내 (Walking Movement Guide) 독립 갱신 (GPS 기반 거리/방위각)
   if (analysis.walking_guide) {
     const wg = analysis.walking_guide;
+    if (Array.isArray(wg.waypoints) && wg.waypoints.length > 0) {
+      activeRecommendedWaypoints = wg.waypoints;
+    }
+    if (wg.target_heading != null) {
+      lockedTargetHeading = Number(wg.target_heading);
+    } else if (wg.bearing_deg != null) {
+      lockedTargetHeading = Number(wg.bearing_deg);
+    }
     const wTextEl = document.getElementById('walkingGuideText');
     const wBadgeEl = document.getElementById('walkingBadge');
 
@@ -1581,13 +1592,21 @@ function applyAiAnalysisToUI(analysis) {
   const dir = analysis.guide_direction;
   updateCameraAimUI(dir, analysis.guide_message);
 
-  // 초록색 프레임 조건: 현재 카메라 구도 및 수평도 일치 시 활성화 (보행 도달 여부와 완전히 분리)
+  // 초록색 프레임 조건: 스타트 지점 구도 및 수평도 일치 시 활성화
   if (analysis.is_ready) {
     isCompositionReady = true;
     liveFrame.classList.add('ready');
-    frameBadge.textContent = `✓ [${analysis.recommended_composition || 'AI 추천 구도'}] 일치`;
+    if (targetReticle) targetReticle.classList.add('aligned');
+    // 최초 스타트 지점 락온 시 현재 카메라 방향/틸트를 실시간 방향 추적 기준각으로 고정
+    if (lockedTargetHeading === null && cameraOrientation.heading !== null) {
+      lockedTargetHeading = cameraOrientation.heading;
+    }
+    if (lockedTargetPitch === null && cameraOrientation.pitch !== null) {
+      lockedTargetPitch = cameraOrientation.pitch;
+    }
+    frameBadge.textContent = `✓ [${analysis.recommended_composition || 'AI 추천 구도'}] 일치 (녹색 유지)`;
     frameBadge.style.background = '#059669';
-    guideText.textContent = analysis.guide_message || '추천 구도에 정확히 들어왔습니다! [촬영 시작]을 눌러 녹화하세요.';
+    guideText.textContent = analysis.guide_message || '스타트 지점 추천 구도에 일치했습니다! 녹색을 유지하며 안내 방향으로 이동하세요.';
     if (!isRecording) {
       recordBtn.disabled = false;
       recordBtn.textContent = '● 촬영 시작';
@@ -1595,6 +1614,7 @@ function applyAiAnalysisToUI(analysis) {
   } else {
     isCompositionReady = false;
     liveFrame.classList.remove('ready');
+    if (targetReticle) targetReticle.classList.remove('aligned');
     const dirKor = {
       up: '카메라 위쪽 조준 ↑', down: '카메라 아래쪽 조준 ↓', left: '카메라 좌측 조준 ←', right: '카메라 우측 조준 →',
       level_left: '좌측 수평 조정', level_right: '우측 수평 조정',
@@ -1766,17 +1786,18 @@ function updateCameraAimUI(dir, message = '') {
   }
 }
 
-// 스마트폰 실제 자이로 센서 기준 실시간 수평도 반영 (가짜 시뮬레이션 없이 실제 기기 회전 반영)
+// 실시간 나침반(방향 오차 = 목표 각도 - 현재 각도) + 자이로(수평/틸트) 추적 (녹화 전·중 모두 작동)
 function evaluateRealtimeOrientation() {
-  if (isAiAnalyzing) return;
   if (!latestAnalysisResult) return;
 
   const roll = cameraOrientation.roll != null ? cameraOrientation.roll : 0;
-  const isLevel = Math.abs(roll) <= 4.0;
+  const isLevel = Math.abs(roll) <= 5.0;
 
+  // 1) 수평 이탈 검사 (주황색 전환)
   if (!isLevel) {
     isCompositionReady = false;
     liveFrame.classList.remove('ready');
+    if (targetReticle) targetReticle.classList.remove('aligned');
     if (!isRecording) {
       recordBtn.disabled = true;
       recordBtn.textContent = '● 촬영 시작 (수평 맞춤 요망)';
@@ -1785,29 +1806,75 @@ function evaluateRealtimeOrientation() {
     updateCameraAimUI(levelDir, `기기가 ${roll > 0 ? '우측' : '좌측'}으로 기울어졌습니다 (${Math.abs(roll).toFixed(1)}°). 수평을 맞춰주세요.`);
     frameBadge.textContent = `수평 이탈: ${Math.abs(roll).toFixed(1)}° 기울어짐`;
     frameBadge.style.background = '#d97706';
-  } else if (latestAnalysisResult && latestAnalysisResult.is_aligned) {
+    return;
+  }
+
+  // 2) 나침반 방향 오차 검사: Δθ = (목표 각도 - 현재 각도 + 180) % 360 - 180
+  if (lockedTargetHeading !== null && cameraOrientation.heading !== null) {
+    const rawDiff = lockedTargetHeading - cameraOrientation.heading;
+    const deltaHeading = ((rawDiff + 180) % 360 + 360) % 360 - 180;
+    if (Math.abs(deltaHeading) > 18.0) {
+      isCompositionReady = false;
+      liveFrame.classList.remove('ready');
+      if (targetReticle) targetReticle.classList.remove('aligned');
+      const turnDir = deltaHeading > 0 ? 'right' : 'left';
+      const turnKor = deltaHeading > 0 ? '우측(→)' : '좌측(←)';
+      updateCameraAimUI(turnDir, `방향 오차 ${Math.abs(deltaHeading).toFixed(0)}° 이탈! 카메라를 ${turnKor}으로 돌려 경로 방향에 맞추세요.`);
+      frameBadge.textContent = `방향 이탈: ${turnKor} ${Math.abs(deltaHeading).toFixed(0)}°`;
+      frameBadge.style.background = '#d97706';
+      if (!isRecording) {
+        recordBtn.disabled = true;
+        recordBtn.textContent = '● 촬영 시작 (방향 맞춤 요망)';
+      }
+      return;
+    }
+  }
+
+  // 3) 틸트(Pitch) 이탈 검사
+  if (lockedTargetPitch !== null && cameraOrientation.pitch !== null) {
+    const deltaPitch = lockedTargetPitch - cameraOrientation.pitch;
+    if (Math.abs(deltaPitch) > 18.0) {
+      isCompositionReady = false;
+      liveFrame.classList.remove('ready');
+      if (targetReticle) targetReticle.classList.remove('aligned');
+      const pitchDir = deltaPitch > 0 ? 'up' : 'down';
+      const pitchKor = deltaPitch > 0 ? '위쪽(↑)' : '아래쪽(↓)';
+      updateCameraAimUI(pitchDir, `상하 각도 ${Math.abs(deltaPitch).toFixed(0)}° 이탈! 카메라를 ${pitchKor}으로 조정하세요.`);
+      frameBadge.textContent = `각도 이탈: ${pitchKor} ${Math.abs(deltaPitch).toFixed(0)}°`;
+      frameBadge.style.background = '#d97706';
+      if (!isRecording) {
+        recordBtn.disabled = true;
+        recordBtn.textContent = '● 촬영 시작 (각도 맞춤 요망)';
+      }
+      return;
+    }
+  }
+
+  // 4) 방향 · 수평 · 구도 모두 일치 -> 초록색 화면 유지!
+  if (latestAnalysisResult && (latestAnalysisResult.is_aligned || latestAnalysisResult.is_ready)) {
     isCompositionReady = true;
     liveFrame.classList.add('ready');
+    if (targetReticle) targetReticle.classList.add('aligned');
     if (!isRecording) {
       recordBtn.disabled = false;
       recordBtn.textContent = '● 촬영 시작';
     }
-    updateCameraAimUI('none', `✓ [${latestAnalysisResult.recommended_composition || 'AI 추천 구도'}] 일치! 수평과 구도가 안정적입니다.`);
-    frameBadge.textContent = `✓ [${latestAnalysisResult.recommended_composition || 'AI 추천 구도'}] 일치`;
+    updateCameraAimUI('none', `✓ [${latestAnalysisResult.recommended_composition || 'AI 추천 구도'}] 방향·수평 일치! 녹색을 유지하며 이동하세요.`);
+    frameBadge.textContent = `✓ [${latestAnalysisResult.recommended_composition || 'AI 추천 구도'}] 정상 추적 중`;
     frameBadge.style.background = '#059669';
   }
 }
 
-// 8초 주기 실제 AI 구도 분석 요청 루프 (모바일 네트워크 및 Gemini 비전 왕복 시간 고려)
+// 4초 주기 실시간 AI 구도·경로 분석 루프 (녹화 전·중 모두 GPS 경로 및 구도 지속 추적)
 function startAiAutoTracking() {
   stopAiAutoTracking();
 
   if (aiAutoIntervalId) clearInterval(aiAutoIntervalId);
   aiAutoIntervalId = setInterval(() => {
-    if (stream && !isRecording && !isAiAnalyzing) {
+    if (stream && !isAiAnalyzing) {
       requestAiSceneAnalysis(false);
     }
-  }, 8000);
+  }, 4000);
 }
 
 function stopAiAutoTracking() {
@@ -3791,10 +3858,13 @@ document.getElementById('start').addEventListener('click', async () => {
     startGpsTracking();
     startAiAutoTracking();
 
-    // 카메라 연결 후 1.2초 뒤 최초 AI 장면 분석 수행
+    // 카메라 연결 후 0.6초 뒤 최초 AI 스타트 지점·구도 분석 즉시 수행
+    lockedTargetHeading = null;
+    lockedTargetPitch = null;
+    activeWaypointSeq = 1;
     setTimeout(() => {
       requestAiSceneAnalysis(false);
-    }, 1200);
+    }, 600);
   } catch (e) {
     statusEl.textContent = '카메라 연결 실패';
     if (e.name === 'NotAllowedError' || e.name === 'PermissionDeniedError') {
