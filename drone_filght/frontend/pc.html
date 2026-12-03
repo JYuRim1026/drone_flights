@@ -2251,16 +2251,26 @@ button { cursor: pointer; }
  * 1. Global State & Fields Definitions
  * ------------------------------------------------------------- */
 const fields = [
-  { key: 'location', label: '비행 장소', question: '안녕하세요! 드론 비행 준비를 도와드릴게요. 😊\n\n먼저, **드론을 어디에서** 날릴 예정인가요? 가능한 한 구체적인 장소나 주소를 알려주세요.', placeholder: '예: 서울 여의도 한강공원', quick: ['서울 여의도 한강공원', '김천 율곡중학교', '부산 해운대'] },
-  { key: 'date', label: '비행 날짜', question: '좋아요! 비행 장소를 확인했어요.\n\n**비행할 날짜를 선택해 주세요.** 연도·월·일을 입력하거나 선택해 주세요.', placeholder: '2026-10-15', quick: ['오늘 비행', '이번 주말', '다음 주 토요일'] },
-  { key: 'time', label: '비행 시간', question: '확인했어요. 이번에는 **비행할 시간대**를 알려주세요. 시작 시간과 종료 시간이 있으면 함께 적어주세요.', placeholder: '예: 오후 2시부터 4시까지', quick: ['오전 10시~12시', '오후 2시~4시', '일몰 골든아워'] },
-  { key: 'weight', label: '드론 기체 중량', question: '다음은 사용할 **드론의 기체 중량**이에요. 모델명이나 중량을 알고 있나요?', placeholder: '예: DJI Mini 4 Pro, 약 249g', quick: ['250g 미만 (초경량)', '250g~2kg 이하', '2kg 초과'] },
-  { key: 'camera', label: '카메라 탑재', question: '해당 드론에 카메라가 장착되어 있나요? 항공촬영 예정인지도 함께 알려주세요.', placeholder: '예: 카메라 있음, 영상 촬영 예정', quick: ['카메라 있음 · 촬영 예정', '카메라 있음 · 촬영 안 함', '카메라 없음'] },
-  { key: 'purpose', label: '비행 목적', question: '이번 비행의 **주요 목적**은 무엇인가요? 목적에 따라 필요 서류가 달라져요.', placeholder: '예: 풍경 촬영, 캡스톤 프로젝트', quick: ['경관 사진·영상 촬영', '수업·캡스톤 프로젝트', '조종 연습 비행', '시설물 안전 점검'] },
-  { key: 'altitude', label: '예정 고도', question: '마지막으로 지면으로부터 어느 정도 높이까지 비행할 계획인가요? **예정 고도(m)**를 알려주세요.', placeholder: '예: 120m 또는 150m', quick: ['50m', '80m', '120m', '150m'] }
+  { key: 'location', label: '비행구역 (주소)', question: '안녕하세요! 드론원스톱 비행계획 양식에 맞춰 신청서 작성을 도와드릴게요. 😊\n\n먼저, **비행구역(비행할 장소/주소)**을 알려주세요. 가능한 한 구체적인 장소나 주소를 입력해 주세요.', placeholder: '예: 서울 여의도 한강공원', quick: ['서울 여의도 한강공원', '김천 율곡중학교', '부산 해운대'] },
+  { key: 'flightPeriod', label: '비행기간', question: '좋아요! 비행구역을 확인했어요.\n\n**비행기간(비행 예정 날짜와 시간대)**을 알려주세요. (예: 내일 오후 2시~4시, 2026-12-05 ~ 2026-12-06)', placeholder: '예: 내일 오후 2시~4시 또는 2026-12-05 ~ 2026-12-06', quick: ['오늘 오후 2시~4시', '내일 오전 10시~12시', '이번 주말 이틀간'] },
+  { key: 'photoPeriod', label: '촬영기간', question: '확인했어요! 이번에는 **촬영기간**을 알려주세요. 항공촬영 예정이라면 비행기간과 동일한지, 촬영 없이 비행만 진행하는지 선택해 주세요.', placeholder: '예: 비행기간과 동일 / 촬영 없음', quick: ['비행기간과 동일', '촬영 없음 (비행만 진행)'] },
+  { key: 'purpose', label: '비행목적', question: '드론원스톱 표준 항목 기준 이번 비행의 **비행목적**은 무엇인가요?', placeholder: '예: 레저비행, 항공촬영, 교육·연구', quick: ['레저비행', '항공촬영 (경관·홍보)', '교육·연구 (캡스톤)', '시설물 안전점검'] },
+  { key: 'flightMethod', label: '비행방식', question: '이번 비행의 **비행방식**을 선택해 주세요. 일반 주간 육안 비행은 **시계비행 (VLOS)**에 해당합니다.', placeholder: '예: 시계비행 (VLOS)', quick: ['시계비행 (VLOS)', '야간비행 (특별승인 필요)', '가시권외 비행 (BVLOS)'] },
+  { key: 'cameraEquip', label: '촬영장비 명칭·종류', question: '사용하실 **촬영장비 명칭·종류**를 알려주세요. 4번 탭에 등록된 기체의 내장 카메라를 바로 선택하거나 촬영장비 없음을 고를 수 있어요.', placeholder: '예: Autel EVO Lite+ 내장 카메라 / 촬영장비 없음', quick: ['드론 내장 기본 카메라', '촬영장비 없음'] },
+  { key: 'radiusAltitude', label: '반경(m) / 고도(m)', question: '마지막으로 비행구역의 **반경(m)과 예정 고도(m)**를 알려주세요. (법정 최고 고도: 지면 기준 150m 이하)', placeholder: '예: 반경 500m / 고도 120m', quick: ['반경 300m / 고도 80m', '반경 500m / 고도 120m', '반경 500m / 고도 150m'] }
 ];
 
-let flightData = { location: '', date: '', time: '', weight: '', camera: '', purpose: '', altitude: '' };
+let flightData = {
+  location: '',
+  flightPeriod: '',
+  photoPeriod: '',
+  purpose: '',
+  flightMethod: '',
+  cameraEquip: '',
+  radiusAltitude: '',
+  radius: 500,
+  altitude: ''
+};
 let currentStep = 0;
 let chatMessages = [];
 let mapInstance = null;
@@ -2417,7 +2427,7 @@ function syncApprovalDroneSelector() {
         : userDronesCache[0].drone_id;
       selectedDroneId = targetId;
       sel.innerHTML = userDronesCache.map(d => {
-        const label = `[${d.drone_type || '무인멀티콥터'}] ${d.model_name} (${d.takeoff_weight || '249g'}${d.manufacturer ? ' · ' + d.manufacturer : ''})`;
+        const label = `${d.model_name} (${d.takeoff_weight || '249g'})`;
         return `<option value="${d.drone_id}" ${d.drone_id === targetId ? 'selected' : ''}>${escapeHtml(label)}</option>`;
       }).join('');
     }
@@ -3627,22 +3637,22 @@ function buildApplicationPlainText(selectedDrone) {
   const coordStr = lastFlightCoords
     ? `위도 ${Number(lastFlightCoords.lat).toFixed(5)}°, 경도 ${Number(lastFlightCoords.lon).toFixed(5)}°`
     : '비행구역 설정 시 자동 지정';
-  const cameraEquip = flightData.camera && flightData.camera !== 'false' && flightData.camera !== '카메라 없음'
-    ? (d ? `${d.model_name} 내장/탑재 카메라 (${flightData.camera})` : flightData.camera)
-    : (flightData.camera || '미입력');
+  const cameraEquip = flightData.cameraEquip || (d ? `${d.model_name} 내장 카메라` : '미입력');
+  const radiusAltStr = flightData.radiusAltitude
+    || `반경 ${flightData.radius || 500}m / 고도 ${flightData.altitude || '150m 이하'}`;
 
   return `[초경량비행장치 비행 승인 신청서 초안 - 스카이 커맨드]
 발행일자: ${new Date().toLocaleDateString('ko-KR')}
 
 [1. 비행계획]
-- 비행기간: ${flightData.date || '미입력'} (${flightData.time || '미입력'})
-- 촬영기간: ${flightData.camera && flightData.camera !== 'false' && flightData.camera !== '카메라 없음' ? (flightData.date || '비행기간과 동일') : '해당 없음'}
+- 비행기간: ${flightData.flightPeriod || '미입력'}
+- 촬영기간: ${flightData.photoPeriod || '미입력'}
 - 비행목적: ${flightData.purpose || '미입력'}
-- 비행방식: 시계비행
+- 비행방식: ${flightData.flightMethod || '시계비행 (VLOS)'}
 - 촬영장비 명칭·종류: ${cameraEquip}
 - 비행구역 주소: ${flightData.location || (lastFlightCoords && lastFlightCoords.address) || '미입력'}
 - 비행구역 좌표: ${coordStr}
-- 반경 / 고도: 반경 500m / ${flightData.altitude || '150m 이하'}
+- 반경 / 고도: ${radiusAltStr}
 - 안전관리 대책: 비행 전후 기상 확인, 시계비행 150m 고도 준수, 비상 착륙 공간 확보
 
 [2. 비행장치 (4번 탭 등록 기체 연동)]
@@ -3687,11 +3697,13 @@ async function openDocInNewTab() {
   const safeData = {
     flight: {
       location: flightData.location || (lastFlightCoords && lastFlightCoords.address) || '',
-      date: flightData.date || '',
-      time: flightData.time || '',
-      weight: flightData.weight || '',
-      camera: flightData.camera || '',
+      flightPeriod: flightData.flightPeriod || '',
+      photoPeriod: flightData.photoPeriod || '',
       purpose: flightData.purpose || '',
+      flightMethod: flightData.flightMethod || '',
+      cameraEquip: flightData.cameraEquip || '',
+      radiusAltitude: flightData.radiusAltitude || '',
+      radius: flightData.radius || 500,
       altitude: flightData.altitude || '',
       coords: lastFlightCoords
         ? `위도 ${Number(lastFlightCoords.lat).toFixed(5)}°, 경도 ${Number(lastFlightCoords.lon).toFixed(5)}°`
@@ -3804,7 +3816,7 @@ async function openDocInNewTab() {
           <th>비행목적<span class="req">*</span></th>
           <td id="pvPurpose"></td>
           <th>비행방식<span class="req">*</span></th>
-          <td>시계비행 (VLOS)</td>
+          <td id="pvFlightMethod"></td>
         </tr>
         <tr>
           <th>촬영장비 명칭·종류<span class="req">*</span></th>
@@ -3966,21 +3978,19 @@ async function openDocInNewTab() {
         const f = DATA.flight || {};
         const d = getCurrentDrone();
 
-        // 1. 비행계획
-        document.getElementById('pvFlightPeriod').innerHTML = f.date
-          ? esc(f.date) + (f.time ? ' (' + esc(f.time) + ')' : '')
-          : '<span class="muted">미입력 (2번 대화 탭에서 입력)</span>';
-        const hasCam = f.camera && f.camera !== 'false' && f.camera !== '카메라 없음';
-        document.getElementById('pvPhotoPeriod').innerHTML = hasCam
-          ? (f.date ? esc(f.date) + ' (비행기간과 동일)' : '비행기간과 동일')
-          : '<span class="muted">촬영 없음 / 미입력</span>';
+        // 1. 비행계획 (2번 탭 AI 수집 7개 항목과 1:1 매핑)
+        document.getElementById('pvFlightPeriod').innerHTML = valOrDash(f.flightPeriod, '미입력 (2번 대화 탭에서 입력)');
+        document.getElementById('pvPhotoPeriod').innerHTML = valOrDash(f.photoPeriod, '미입력 (2번 대화 탭에서 입력)');
         document.getElementById('pvPurpose').innerHTML = valOrDash(f.purpose);
-        document.getElementById('pvCameraEquip').innerHTML = hasCam
-          ? esc((d ? d.model_name + ' 장착 카메라 · ' : '') + f.camera)
-          : (d ? esc(d.model_name + ' 기본 카메라 (확인 필요)') : valOrDash(f.camera));
+        document.getElementById('pvFlightMethod').innerHTML = valOrDash(f.flightMethod, '시계비행 (VLOS)');
+        document.getElementById('pvCameraEquip').innerHTML = f.cameraEquip
+          ? esc(f.cameraEquip)
+          : (d ? esc(d.model_name + ' 내장 카메라 (확인 필요)') : valOrDash('', '미입력'));
         document.getElementById('pvAddress').innerHTML = valOrDash(f.location) + (f.zoneName ? ' <span style="color:#1d4ed8;font-weight:700;">[' + esc(f.zoneName) + ']</span>' : '');
-        document.getElementById('pvCoords').innerHTML = valOrDash(f.coords, '1번 공역 지도에서 장소 검색 시 자동 입력');
-        document.getElementById('pvRadiusAlt').innerHTML = '반경 <b>500m</b> / 고도 <b>' + esc(f.altitude || '150m 이하') + '</b>';
+        document.getElementById('pvCoords').innerHTML = valOrDash(f.coords, '1번 공역 지도 또는 2번 대화에서 장소 확인 시 자동 입력');
+        document.getElementById('pvRadiusAlt').innerHTML = f.radiusAltitude
+          ? '<b>' + esc(f.radiusAltitude) + '</b>'
+          : '반경 <b>' + esc(f.radius || 500) + 'm</b> / 고도 <b>' + esc(f.altitude || '150m 이하') + '</b>';
 
         // 2. 비행장치
         const emptyBanner = document.getElementById('pvEmptyDroneBanner');
@@ -4098,12 +4108,13 @@ async function openDocInNewTab() {
         const text = [
           '[초경량비행장치 비행 승인 신청서 - 스카이 커맨드]',
           '1. 비행계획',
-          '- 비행기간: ' + (f.date || '미입력') + (f.time ? ' (' + f.time + ')' : ''),
-          '- 비행목적: ' + (f.purpose || '미입력') + ' / 비행방식: 시계비행',
-          '- 촬영장비: ' + (f.camera || '미입력'),
+          '- 비행기간: ' + (f.flightPeriod || '미입력'),
+          '- 촬영기간: ' + (f.photoPeriod || '미입력'),
+          '- 비행목적: ' + (f.purpose || '미입력') + ' / 비행방식: ' + (f.flightMethod || '시계비행 (VLOS)'),
+          '- 촬영장비 명칭·종류: ' + (f.cameraEquip || '미입력'),
           '- 비행구역 주소: ' + (f.location || '미입력'),
           '- 비행구역 좌표: ' + (f.coords || '미입력'),
-          '- 반경 / 고도: 반경 500m / ' + (f.altitude || '150m 이하'),
+          '- 반경 / 고도: ' + (f.radiusAltitude || ('반경 ' + (f.radius || 500) + 'm / ' + (f.altitude || '150m 이하'))),
           '',
           '2. 비행장치 (4번 탭 등록 기체)',
           d ? [
@@ -6115,6 +6126,12 @@ function renderQuickRepliesForCurrentStep() {
   if (currentStep === 0 && window.lastDiagnosedLocation) {
     qOptions = [`📍 ${window.lastDiagnosedLocation} (검색한 장소)`, ...qOptions];
   }
+  if (f.key === 'cameraEquip') {
+    const activeDrone = getActiveApprovalDrone();
+    if (activeDrone && activeDrone.model_name) {
+      qOptions = [`${activeDrone.model_name} 내장 카메라`, ...qOptions.filter(x => x !== '드론 내장 기본 카메라')];
+    }
+  }
   qOptions.forEach(q => {
     const btn = document.createElement('button');
     btn.className = 'quick-btn';
@@ -6190,21 +6207,22 @@ async function _runSubmitAnswer(v) {
     return;
   }
 
-  // 3. Primary: Backend AI Flight Approval Assistant API Call
+  // 3. Primary: Backend AI Flight Approval Assistant API Call (드론원스톱 비행계획 7개 항목 1:1 동기화)
   try {
     const currentAppInfo = {
       flight_location: {
         name: flightData.location || null,
-        address: null,
-        latitude: null,
-        longitude: null
+        address: (lastFlightCoords && lastFlightCoords.address) || null,
+        latitude: (lastFlightCoords && lastFlightCoords.lat) || null,
+        longitude: (lastFlightCoords && lastFlightCoords.lon) || null
       },
-      flight_date: flightData.date || null,
-      flight_time: flightData.time || null,
-      drone_weight: flightData.weight ? parseFloat(flightData.weight) : null,
-      camera_installed: flightData.camera === 'true' ? true : (flightData.camera === 'false' ? false : null),
+      flight_period: flightData.flightPeriod || null,
+      photo_period: flightData.photoPeriod || null,
       flight_purpose: flightData.purpose || null,
-      flight_altitude: flightData.altitude ? parseInt(flightData.altitude) : null
+      flight_method: flightData.flightMethod || null,
+      camera_equipment: flightData.cameraEquip || null,
+      flight_radius: flightData.radius ? parseInt(flightData.radius, 10) : null,
+      flight_altitude: flightData.altitude ? parseInt(flightData.altitude, 10) : null
     };
 
     const apiRes = await fetch('/api/ai/flight-approval/chat', {
@@ -6228,31 +6246,41 @@ async function _runSubmitAnswer(v) {
         // Synchronize application_info back to frontend flightData
         if (data.application_info) {
           const info = data.application_info;
-          if (info.flight_location && info.flight_location.name) {
-            flightData.location = info.flight_location.name;
+          if (info.flight_location && (info.flight_location.address || info.flight_location.name)) {
+            flightData.location = info.flight_location.address || info.flight_location.name;
+            if (info.flight_location.latitude != null && info.flight_location.longitude != null) {
+              lastFlightCoords = {
+                lat: info.flight_location.latitude,
+                lon: info.flight_location.longitude,
+                address: flightData.location,
+                zoneName: (lastFlightCoords && lastFlightCoords.zoneName) || ''
+              };
+            }
           }
-          if (info.flight_date) flightData.date = info.flight_date;
-          if (info.flight_time) flightData.time = info.flight_time;
-          if (info.drone_weight !== null && info.drone_weight !== undefined) {
-            flightData.weight = String(info.drone_weight);
+          if (info.flight_period) flightData.flightPeriod = String(info.flight_period);
+          if (info.photo_period) flightData.photoPeriod = String(info.photo_period);
+          if (info.flight_purpose) flightData.purpose = String(info.flight_purpose);
+          if (info.flight_method) flightData.flightMethod = String(info.flight_method);
+          if (info.camera_equipment) flightData.cameraEquip = String(info.camera_equipment);
+          if (info.flight_radius !== null && info.flight_radius !== undefined) {
+            flightData.radius = parseInt(info.flight_radius, 10) || 500;
           }
-          if (info.camera_installed !== null && info.camera_installed !== undefined) {
-            flightData.camera = info.camera_installed ? 'true' : 'false';
-          }
-          if (info.flight_purpose) flightData.purpose = info.flight_purpose;
           if (info.flight_altitude !== null && info.flight_altitude !== undefined) {
-            flightData.altitude = String(info.flight_altitude);
+            flightData.altitude = `${parseInt(info.flight_altitude, 10)}m`;
+            flightData.radiusAltitude = `반경 ${flightData.radius || 500}m / 고도 ${flightData.altitude}`;
           }
 
-          // Advance currentStep based on missing fields
-          const fieldKeys = ['location', 'date', 'time', 'weight', 'camera', 'purpose', 'altitude'];
-          for (let i = 0; i < fieldKeys.length; i++) {
-            if (!flightData[fieldKeys[i]] || flightData[fieldKeys[i]] === '------') {
+          // Advance currentStep to the first missing field
+          currentStep = fields.length;
+          for (let i = 0; i < fields.length; i++) {
+            const val = flightData[fields[i].key];
+            if (!val || val === '------') {
               currentStep = i;
               break;
             }
           }
           updateSummaryCard();
+          renderQuickRepliesForCurrentStep();
         }
         return;
       }
@@ -6402,32 +6430,43 @@ async function _runSubmitAnswer(v) {
   }
 
   // =========================================================================
-  // 7. MULTI-ENTITY SIMULTANEOUS EXTRACTION (Point 4: 한 문장에 여러 정보 입력 시 일괄 처리)
-  // e.g. "그냥 한... 1kg 정도 되는 비행 기체고 카메라는 탑재되어 있어"
+  // 7. MULTI-ENTITY SIMULTANEOUS EXTRACTION (한 문장에 여러 정보 입력 시 일괄 처리)
   // =========================================================================
   const multiEntities = extractMultipleFlightEntities(v);
-  const multiKeys = Object.keys(multiEntities);
+  const mappedMulti = {};
+  if (multiEntities.date || multiEntities.time) {
+    mappedMulti.flightPeriod = multiEntities.date
+      ? (multiEntities.time ? `${multiEntities.date} (${multiEntities.time})` : multiEntities.date)
+      : multiEntities.time;
+  }
+  if (multiEntities.camera) mappedMulti.cameraEquip = multiEntities.camera;
+  if (multiEntities.purpose) mappedMulti.purpose = multiEntities.purpose;
+  if (multiEntities.altitude) {
+    const aNum = parseInt(String(multiEntities.altitude), 10);
+    if (!isNaN(aNum)) {
+      flightData.altitude = `${aNum}m`;
+      mappedMulti.radiusAltitude = `반경 ${flightData.radius || 500}m / 고도 ${aNum}m`;
+    }
+  }
+  const multiKeys = Object.keys(mappedMulti);
   if (multiKeys.length >= 2) {
     multiKeys.forEach(k => {
-      flightData[k] = multiEntities[k];
+      flightData[k] = mappedMulti[k];
     });
     updateSummaryCard();
 
     const summaryParts = [];
-    if (multiEntities.weight) summaryParts.push(`⚖️ 기체 중량: **'${multiEntities.weight}'**`);
-    if (multiEntities.camera) summaryParts.push(`📷 카메라: **'${multiEntities.camera}'**`);
-    if (multiEntities.purpose) summaryParts.push(`🎯 비행 목적: **'${multiEntities.purpose}'**`);
-    if (multiEntities.altitude) summaryParts.push(`📏 예정 고도: **'${multiEntities.altitude}'**`);
-    if (multiEntities.date) summaryParts.push(`📅 비행 날짜: **'${multiEntities.date}'**`);
-    if (multiEntities.time) summaryParts.push(`⏰ 비행 시간: **'${multiEntities.time}'**`);
+    if (mappedMulti.flightPeriod) summaryParts.push(`📅 비행기간: **'${mappedMulti.flightPeriod}'**`);
+    if (mappedMulti.cameraEquip) summaryParts.push(`📷 촬영장비: **'${mappedMulti.cameraEquip}'**`);
+    if (mappedMulti.purpose) summaryParts.push(`🎯 비행목적: **'${mappedMulti.purpose}'**`);
+    if (mappedMulti.radiusAltitude) summaryParts.push(`📏 반경·고도: **'${mappedMulti.radiusAltitude}'**`);
 
-    // Advance currentStep to the first unfilled field
     while (currentStep < fields.length && flightData[fields[currentStep].key] && flightData[fields[currentStep].key] !== '------') {
       currentStep++;
     }
 
     setTimeout(() => {
-      addMessage(`말씀해 주신 여러 정보를 분석하여 한꺼번에 등록했습니다! 🚀\n\n` + summaryParts.join('\n'));
+      addMessage(`말씀해 주신 여러 정보를 분석하여 드론원스톱 비행계획에 한꺼번에 등록했습니다! 🚀\n\n` + summaryParts.join('\n'));
       setTimeout(() => {
         askCurrentStep();
       }, 400);
@@ -6440,15 +6479,19 @@ async function _runSubmitAnswer(v) {
   // =========================================================================
   const isCorrection = ['아니', '아닌데', '아니고', '아니라', '잘못', '수정', '변경', '바꿔', '다시', '말고', '틀렸'].some(k => q.includes(k));
 
-  // 8-A. Time Correction
+  // 8-A. Flight Period (Date/Time) Correction
   const timeParsed = parseKoreanTime(v);
+  const dateParsed = parseKoreanDate(v);
   const hasTimeWords = (v.includes('시') || v.includes('오후') || v.includes('오전') || v.includes('시간') || v.includes('분') || v.includes('부터') || v.includes('~') || v.includes('새벽'));
-  const hasWeightUnits = ['kg', '키로', '그램', '무게', '중량'].some(k => q.includes(k));
-  if (timeParsed && hasTimeWords && !hasWeightUnits && (isCorrection || currentStep !== 2)) {
-    flightData.time = timeParsed;
+  const hasDateWords = ['날짜', '일자', '기간', '내일', '모레', '글피', '주말', '월', '일', '말', '마지막'].some(k => q.includes(k));
+  if (isCorrection && (dateParsed || timeParsed) && (hasDateWords || hasTimeWords) && currentStep !== 1) {
+    const baseDate = dateParsed || (flightData.flightPeriod ? flightData.flightPeriod.split(' ')[0] : '');
+    flightData.flightPeriod = baseDate
+      ? (timeParsed ? `${baseDate} (${timeParsed})` : baseDate)
+      : (timeParsed || v);
     updateSummaryCard();
     setTimeout(() => {
-      addMessage(`앗, 죄송합니다! 비행 시간을 **'${timeParsed}'**(으)로 즉시 정정해 드렸습니다. ⏰`);
+      addMessage(`📅 비행기간을 **'${flightData.flightPeriod}'**(으)로 정정했습니다!`);
       setTimeout(() => askCurrentStep(), 350);
     }, 200);
     return;
@@ -6456,11 +6499,11 @@ async function _runSubmitAnswer(v) {
 
   // 8-B. Location Correction
   const hasLocationWords =
-  /(장소|위치|지역|비행지|촬영지)/.test(q) ||
+  /(장소|위치|지역|비행지|촬영지|비행구역)/.test(q) ||
   /(?:로|으로)\s*(?:변경|바꿔|수정)/.test(q);
 
   if (isCorrection && hasLocationWords && currentStep !== 0) {
-    const cleanedInput = cleanUserLocation(v.replace(/^(아니|아닌데|아니고|아니라|장소|위치|지역)\s*/g, ''));
+    const cleanedInput = cleanUserLocation(v.replace(/^(아니|아닌데|아니고|아니라|장소|위치|지역|비행구역)\s*/g, ''));
     const roadInfo = await resolveDynamicRoadAddress(cleanedInput);
     if (!roadInfo.matched) {
       addMessage(`'${cleanedInput}' 장소의 실제 도로명 주소를 지도 검색에서 확인하지 못했어요. 도시·구·건물명까지 조금 더 구체적으로 입력하거나 [카카오 지도/도로명 주소 검색]을 이용해 주세요. 확인되지 않은 주소는 신청 정보에 저장하지 않았습니다.`);
@@ -6475,35 +6518,9 @@ async function _runSubmitAnswer(v) {
     updateSummaryCard();
     setTimeout(() => {
       addMessage(
-        `📍 비행 장소를 도로명 주소 **'${roadInfo.roadAddress}'**(으)로 정정하고 공역 분석을 갱신했습니다!\n\n` +
+        `📍 비행구역 주소를 **'${roadInfo.roadAddress}'**(으)로 정정하고 공역·좌표를 갱신했습니다!\n\n` +
         `🛡️ **[${airspaceInfo.name} 공역 구분]**: **${airspaceInfo.badge}** (${airspaceInfo.desc})`
       );
-      setTimeout(() => askCurrentStep(), 350);
-    }, 200);
-    return;
-  }
-
-  // 8-C. Date Correction
-  const dateParsed = parseKoreanDate(v);
-  const hasDateWords = ['날짜', '일자', '내일', '모레', '글피', '주말', '월', '일', '말', '마지막'].some(k => q.includes(k));
-  if (dateParsed && hasDateWords && !hasTimeWords && (isCorrection || currentStep !== 1)) {
-    flightData.date = dateParsed;
-    updateSummaryCard();
-    setTimeout(() => {
-      addMessage(`📅 비행 예정일을 **'${dateParsed}'**(으)로 정정했습니다!`);
-      setTimeout(() => askCurrentStep(), 350);
-    }, 200);
-    return;
-  }
-
-  // 8-D. Weight Correction
-  const weightParsed = normalizeDroneWeight(v);
-  const hasWeightWords = ['무게', '중량', '그램', 'kg', 'g', '미니', 'mini', '기체', '매빅'].some(k => q.includes(k));
-  if (weightParsed && hasWeightWords && (isCorrection || currentStep !== 3)) {
-    flightData.weight = weightParsed;
-    updateSummaryCard();
-    setTimeout(() => {
-      addMessage(`⚖️ 드론 기체 중량을 **'${weightParsed}'**(으)로 정정했습니다!`);
       setTimeout(() => askCurrentStep(), 350);
     }, 200);
     return;
@@ -6560,29 +6577,43 @@ async function _runSubmitAnswer(v) {
   }
 
 
-  const cleanedInput = cleanUserLocation(v);
-  const roadInfo = await resolveDynamicRoadAddress(cleanedInput);
+  if (currentStep === 0) {
+    const cleanedInput = cleanUserLocation(v);
+    const roadInfo = await resolveDynamicRoadAddress(cleanedInput);
 
-  if (!roadInfo.matched) {
-    addMessage(
-      `'${cleanedInput}'의 실제 주소를 지도에서 확인하지 못했어요. 더 구체적인 장소를 입력해 주세요.`
-    );
-    renderQuickRepliesForCurrentStep();
+    if (!roadInfo.matched) {
+      addMessage(
+        `'${cleanedInput}'의 실제 주소를 지도에서 확인하지 못했어요. 더 구체적인 장소를 입력하거나 [카카오 지도/도로명 주소 검색]을 이용해 주세요.`
+      );
+      renderQuickRepliesForCurrentStep();
+      return;
+    }
+
+    const airspaceInfo = classifyKoreanAirspace(roadInfo.roadAddress || cleanedInput, roadInfo.lat, roadInfo.lon, roadInfo.roadAddress);
+    if (typeof updateMapLocation === 'function' && roadInfo.lat && roadInfo.lon) {
+      updateMapLocation(roadInfo.cleanName, roadInfo.lat, roadInfo.lon, airspaceInfo.name, airspaceInfo.color || '#2563eb', roadInfo.roadAddress);
+    }
+    flightData.location = roadInfo.roadAddress;
+    currentStep = 1;
+    while (currentStep < fields.length && flightData[fields[currentStep].key] && flightData[fields[currentStep].key] !== '------') {
+      currentStep++;
+    }
+    updateSummaryCard();
+    setTimeout(() => {
+      addMessage(`📍 비행구역 주소를 **'${roadInfo.roadAddress}'**(으)로 등록하고 좌표를 연동했습니다!\n🛡️ **[${airspaceInfo.name}]**: ${airspaceInfo.badge}`);
+      setTimeout(() => askCurrentStep(), 350);
+    }, 200);
     return;
   }
-
-  flightData.location = roadInfo.roadAddress;
-  currentStep = 1;
-  updateSummaryCard();
 
   // 10. General Drone Questions during steps
   const aiResponse = getIntelligentAiResponse(v) || getComprehensiveDroneAnswer(v);
   const looksLikeFieldValue = !isQuestionPrompt && (
-    (currentStep === 1 && parseKoreanDate(v)) ||
-    (currentStep === 2 && parseKoreanTime(v)) ||
-    (currentStep === 3 && normalizeDroneWeight(v)) ||
-    (currentStep === 4 && (['있', '없', '네', '아니', '탑재', '촬영'].some(k => q.includes(k)))) ||
-    (currentStep === 5 && (['촬영', '연습', '취미', '과제', '학술', '점검', '비행', '홍보', '광고', '시설'].some(k => q.includes(k)))) ||
+    (currentStep === 1 && (parseKoreanDate(v) || parseKoreanTime(v) || /\d/.test(v))) ||
+    (currentStep === 2 && (['동일', '같', '없음', '안', '촬영', '오늘', '내일'].some(k => q.includes(k)) || parseKoreanDate(v))) ||
+    (currentStep === 3 && (['레저', '촬영', '연습', '취미', '과제', '학술', '교육', '연구', '점검', '비행', '홍보', '광고', '시설', '캡스톤'].some(k => q.includes(k)))) ||
+    (currentStep === 4 && (['시계', 'vlos', '야간', '가시권', 'bvlos', '육안'].some(k => q.includes(k)))) ||
+    (currentStep === 5 && (['카메라', '없음', '내장', '장비', '4k', '6k', '고프로', 'gopro', 'mini', 'mavic', 'air', 'autel', 'dji'].some(k => q.includes(k)) || v.length >= 2)) ||
     (currentStep === 6 && (v.match(/\d+/) && !isAltitudeQuestion(v)))
   );
 
@@ -6610,52 +6641,70 @@ async function _runSubmitAnswer(v) {
   }
 
   // =========================================================================
-  // 12. STEP-BY-STEP PROGRESSION WITH STRICT NORMALIZATION
+  // 12. STEP-BY-STEP PROGRESSION WITH STRICT NORMALIZATION (드론원스톱 7개 항목 1:1)
   // =========================================================================
   if (currentStep < fields.length) {
     const fKey = fields[currentStep].key;
     let confirmMsg = '';
 
-    if (fKey === 'date') {
+    if (fKey === 'flightPeriod') {
       const parsedDate = parseKoreanDate(v);
-      if (!parsedDate) { addMessage('날짜를 정확히 확인하지 못했어요. 오늘, 내일, 11월 30일 또는 2026-11-30처럼 다시 말씀해 주세요.'); renderQuickRepliesForCurrentStep(); return; }
-      flightData[fKey] = parsedDate;
-      confirmMsg = `📅 비행 예정일을 **'${flightData[fKey]}'**(으)로 등록했습니다.`;
-    } else if (fKey === 'time') {
       const parsedTime = parseKoreanTime(v);
-      flightData[fKey] = parsedTime || v;
-      confirmMsg = `⏰ 비행 시작 시간을 **'${flightData[fKey]}'**(으)로 등록했습니다.`;
-    } else if (fKey === 'weight') {
-      const normWeight = normalizeDroneWeight(v);
-      if (!normWeight) {
-        setTimeout(() => {
-          addMessage(
-            `드론의 기체 중량을 정확히 파악하지 못했어요. 😊\n` +
-            `사용하실 드론의 **모델명**(예: DJI Mini 4 Pro, Air 3)이나 **중량**(예: 249g 또는 2kg)을 단위를 포함하여 말씀해 주세요!`
-          );
-          renderQuickRepliesForCurrentStep();
-        }, 200);
+      if (!parsedDate && !parsedTime && !/\d/.test(v)) {
+        addMessage('비행기간을 정확히 확인하지 못했어요. 예: 내일 오후 2시~4시 또는 2026-12-05 ~ 2026-12-06처럼 말씀해 주세요.');
+        renderQuickRepliesForCurrentStep();
         return;
       }
-      flightData[fKey] = normWeight;
-      confirmMsg = `⚖️ 드론 기체 중량을 **'${normWeight}'**(으)로 규격화하여 등록했습니다.`;
-    } else if (fKey === 'camera') {
-      const normCam = normalizeCameraEquip(v);
-      if (!normCam) { addMessage('카메라가 장착되어 있는지, 없는지 알려주세요. 예: 카메라가 있어요 / 카메라는 없어요.'); renderQuickRepliesForCurrentStep(); return; }
-      flightData[fKey] = normCam;
-      confirmMsg = `📷 카메라 탑재 여부를 **'${normCam}'**(으)로 등록했습니다.`;
+      flightData.flightPeriod = parsedDate
+        ? (parsedTime ? `${parsedDate} (${parsedTime})` : parsedDate)
+        : v;
+      confirmMsg = `📅 비행기간을 **'${flightData.flightPeriod}'**(으)로 등록했습니다.`;
+    } else if (fKey === 'photoPeriod') {
+      if (['동일', '같'].some(k => q.includes(k))) {
+        flightData.photoPeriod = flightData.flightPeriod ? `비행기간과 동일 (${flightData.flightPeriod})` : '비행기간과 동일';
+      } else if (['없음', '안 함', '안함', '비행만'].some(k => q.includes(k))) {
+        flightData.photoPeriod = '촬영 없음';
+        if (!flightData.cameraEquip) flightData.cameraEquip = '촬영장비 없음';
+      } else {
+        const pd = parseKoreanDate(v);
+        flightData.photoPeriod = pd || v;
+      }
+      confirmMsg = `🗓️ 촬영기간을 **'${flightData.photoPeriod}'**(으)로 등록했습니다.`;
     } else if (fKey === 'purpose') {
-      // Point 5: Typo correction & category mapping
-      const normPurp = normalizeFlightPurpose(v);
-      if (!normPurp) { addMessage('비행 목적을 분류하기 어려워요. 촬영, 홍보, 시설물 점검, 조종 연습, 학술·프로젝트 중 어떤 목적에 가까운지 알려주세요.'); renderQuickRepliesForCurrentStep(); return; }
-      flightData[fKey] = normPurp;
-      confirmMsg = `🎯 비행 목적을 **'${normPurp}'**(으)로 등록했습니다.`;
-    } else if (fKey === 'altitude') {
-      // Point 6: Extract pure altitude number
-      const normAlt = normalizeAltitude(v);
-      if (!normAlt) { addMessage('예정 고도를 숫자와 단위로 알려주세요. 예: 80m 또는 120미터'); renderQuickRepliesForCurrentStep(); return; }
-      flightData[fKey] = `${normAlt}m`;
-      confirmMsg = `📏 예정 비행 고도를 **'${normAlt}'**(으)로 등록했습니다.`;
+      const normPurp = normalizeFlightPurpose(v) || v;
+      flightData.purpose = normPurp;
+      confirmMsg = `🎯 비행목적을 **'${normPurp}'**(으)로 등록했습니다.`;
+    } else if (fKey === 'flightMethod') {
+      if (q.includes('야간')) {
+        flightData.flightMethod = '야간비행 (특별승인 필요)';
+      } else if (q.includes('가시권외') || q.includes('bvlos')) {
+        flightData.flightMethod = '가시권외 비행 (BVLOS)';
+      } else {
+        flightData.flightMethod = '시계비행 (VLOS)';
+      }
+      confirmMsg = `👁️ 비행방식을 **'${flightData.flightMethod}'**(으)로 등록했습니다.`;
+    } else if (fKey === 'cameraEquip') {
+      if (['없음', '없어', '미탑재'].some(k => q.includes(k))) {
+        flightData.cameraEquip = '촬영장비 없음';
+      } else {
+        flightData.cameraEquip = v;
+      }
+      confirmMsg = `📷 촬영장비 명칭·종류를 **'${flightData.cameraEquip}'**(으)로 등록했습니다.`;
+    } else if (fKey === 'radiusAltitude') {
+      const radMatch = v.match(/반경\s*(\d+)/);
+      const altExplicit = v.match(/고도\s*(\d+)/);
+      const fallbackAlt = normalizeAltitude(v);
+      const radNum = radMatch ? parseInt(radMatch[1], 10) : 500;
+      const altNum = altExplicit ? parseInt(altExplicit[1], 10) : (fallbackAlt ? parseInt(fallbackAlt, 10) : null);
+      if (!altNum) {
+        addMessage('반경과 예정 고도를 숫자로 알려주세요. 예: 반경 500m / 고도 120m');
+        renderQuickRepliesForCurrentStep();
+        return;
+      }
+      flightData.radius = radNum;
+      flightData.altitude = `${altNum}m`;
+      flightData.radiusAltitude = `반경 ${radNum}m / 고도 ${altNum}m`;
+      confirmMsg = `📏 비행구역 반경·고도를 **'${flightData.radiusAltitude}'**(으)로 등록했습니다.`;
     } else {
       flightData[fKey] = v;
       confirmMsg = `확인했습니다: ${v}`;
@@ -6855,17 +6904,19 @@ $('autoFillExtBtn').addEventListener('click', async () => {
       type: 'flight_approval',
       status: 'ready',
       period: { 
-        startDate: (flightData.date || '').split(' ')[0], 
-        endDate: (flightData.date || '').split(' ')[0] 
+        startDate: (flightData.flightPeriod || '').split(' ')[0], 
+        endDate: (flightData.flightPeriod || '').split(' ')[0],
+        photoPeriod: flightData.photoPeriod || ''
       },
       purpose: flightData.purpose,
-      flightMethod: '시계비행',
+      flightMethod: flightData.flightMethod || '시계비행 (VLOS)',
+      cameraEquipment: flightData.cameraEquip || '',
       area: {
         address: flightData.location || (lastFlightCoords && lastFlightCoords.address) || '',
         lat: lastFlightCoords ? lastFlightCoords.lat : null,
         lon: lastFlightCoords ? lastFlightCoords.lon : null,
         altitude: flightData.altitude ? parseInt(flightData.altitude, 10) : null,
-        radius: 500
+        radius: flightData.radius ? parseInt(flightData.radius, 10) : 500
       },
       drone: activeDrone ? {
         drone_type: activeDrone.drone_type || '무인멀티콥터',

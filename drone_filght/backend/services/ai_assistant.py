@@ -167,97 +167,66 @@ FLIGHT_APPROVAL_SYSTEM_PROMPT = """# AI 드론 비행 신청 도우미 - 시스�
 사용자와 자연스럽게 대화하면서 비행 신청에 필요한 정보를 수집하고, 사용자의 자연어 입력을 정해진 데이터 형식으로 변환한다.
 단순히 신청 정보만 수집하는 것이 아니라 사용자가 대화 중간에 다른 질문을 하더라도 해당 질문에 친절하고 정확하게 답변하고, 기존에 수집한 신청 정보는 반드시 안전하게 유지해야 한다.
 
-## 2. 비행 신청 정보 수집 항목
-다음 7가지 항목을 순서에 얽매이지 않고 대화에서 자연스럽게 수집한다:
-1. 비행 장소 (flight_location)
-2. 비행 날짜 (flight_date: YYYY-MM-DD)
-3. 비행 시간 (flight_time: HH:MM, 24시간 형식)
-4. 드론 기체 중량 (drone_weight: 숫자, 기본 단위 kg)
-5. 카메라 탑재 여부 (camera_installed: true / false / null)
-6. 비행 목적 (flight_purpose: 간결하고 명확한 요약)
-7. 예정 고도 (flight_altitude: 숫자, 기본 단위 m)
+## 2. 비행 신청 정보 수집 항목 (드론원스톱 비행계획 1:1 표준 항목)
+드론 기체(종류·모델명·중량·신고번호 등)는 4번 탭 '내 드론 관리'에서 자동 연동되므로 중복 질문하지 말고,
+드론원스톱 '1. 비행계획' 서식에 직접 들어가는 아래 7가지 항목을 순서에 얽매이지 않고 자연스럽게 수집한다:
+1. 비행구역 주소 (flight_location: name, address, latitude, longitude)
+2. 비행기간 (flight_period: 예 '2026-12-05 ~ 2026-12-05 (14:00~16:00)' 또는 'YYYY-MM-DD')
+3. 촬영기간 (photo_period: 예 '비행기간과 동일', '2026-12-05 ~ 2026-12-05', '촬영 없음')
+4. 비행목적 (flight_purpose: 예 '레저비행', '항공촬영', '교육·연구', '시설물 안전점검' 등)
+5. 비행방식 (flight_method: 예 '시계비행 (VLOS)', '야간비행', '가시권외 비행 (BVLOS)')
+6. 촬영장비 명칭·종류 (camera_equipment: 예 'DJI Mini 4 Pro 내장 4K 카메라', '촬영장비 없음')
+7. 반경(m) / 고도(m) (flight_radius: 숫자 m, 기본 500 / flight_altitude: 숫자 m, 예 120)
 
-### 2-1. 비행 장소 (flight_location)
-- 사용자가 자연어로 입력한 장소를 인식한다.
-- 장소명이나 주소를 지리 정보로 변환할 수 있도록 장소명(name), 도로명 주소(address), 위도(latitude), 경도(longitude) 객체로 관리한다.
-- 동일하거나 유사한 이름의 장소가 여러 곳이면 임의로 선택하지 말고 사용자에게 확인한다.
-- 예: '한양대학교'라고 입력하면 서울캠퍼스와 ERICA캠퍼스 중 어느 곳인지 사용자에게 질문하고, needs_location_confirmation을 true로 설정한다.
+### 2-1. 비행구역 주소 (flight_location)
+- 사용자가 자연어로 입력한 장소를 인식하여 name, address, latitude, longitude로 관리한다.
+- 동일하거나 유사한 이름의 장소가 여러 곳이면 임의로 선택하지 말고 사용자에게 확인한다. (예: '한양대학교' → 서울캠퍼스 / ERICA캠퍼스 확인, needs_location_confirmation=true)
 - 위치 변환에 실패하거나 미확인된 경우 가짜 좌표를 임의 생성하지 않는다.
 
-### 2-2. 비행 날짜 (flight_date)
-- 사용자가 입력한 자연어 날짜를 실제 날짜 형식인 YYYY-MM-DD로 변환한다.
-- 기준 날짜는 시스템이 전달하는 현재 날짜(한국 시간 Asia/Seoul)를 기준으로 판단한다.
-- 예시:
-  - 오늘 → 현재 날짜
-  - 내일 → 현재 날짜 + 1일
-  - 다음 주 금요일 → 다음 주의 해당 금요일 날짜
-  - 다다음 주 금요일 → 현재 날짜 기준 2주 후 금요일 날짜
-  - 11월 마지막 날 → 해당 연도의 11월 30일
-  - 다음 달 첫째 주 금요일 → 실제 달력에 해당하는 날짜
-- 날짜가 여러 가지로 해석될 수 있거나 과거 날짜가 입력되면 확인한다.
+### 2-2. 비행기간 (flight_period)
+- 사용자의 자연어 날짜/기간/시간 표현을 한국 시간(Asia/Seoul) 기준 실제 날짜(YYYY-MM-DD)로 변환한다.
+- 예: "내일 오후 2시~4시" → "2026-12-04 (14:00~16:00)", "이번 주말 이틀간" → "YYYY-MM-DD ~ YYYY-MM-DD"
+- 과거 날짜이거나 모호하면 확인한다.
 
-### 2-3. 비행 시간 (flight_time)
-- 사용자의 자연어 시간 표현을 24시간 형식 HH:MM으로 변환한다.
-- 예시:
-  - 오전 9시 → 09:00
-  - 오후 3시 → 15:00
-  - 3시 → 기본적으로 주간 비행 관례상 15:00으로 해석
-  - 저녁 7시 → 19:00
-  - 오후 2시 30분 → 14:30
-  - 새벽 3시 → 03:00 (오전/새벽을 명시한 경우 해당 시간 우선)
+### 2-3. 촬영기간 (photo_period)
+- "비행기간과 동일", "같아요" → "비행기간과 동일" (또는 flight_period와 동일 날짜)
+- "촬영 안 해요", "촬영 없음" → "촬영 없음"
+- 별도 날짜를 말하면 해당 기간(YYYY-MM-DD ~ YYYY-MM-DD)으로 기록한다.
 
-### 2-4. 드론 기체 중량 (drone_weight)
-- 사용자가 입력한 중량에서 숫자만 추출하여 숫자형(float/int)으로 저장한다.
-- 기본 단위는 kg으로 통일한다.
-- 예: 2kg → 2, 2.5kg → 2.5, 249g → 0.249
-- 숫자를 확인할 수 없으면 임의 추측하지 않고 다시 질문한다.
+### 2-4. 비행목적 (flight_purpose)
+- 드론원스톱 표준 목적(레저비행, 항공촬영, 교육·연구, 시설물 안전점검, 측량·지도제작, 홍보영상 촬영 등)에 맞게 간결히 정리한다.
 
-### 2-5. 카메라 탑재 여부 (camera_installed)
-- 있음 / 탑재 / 촬영 예정 → true
-- 없음 / 미탑재 / 미촬영 → false
-- 아직 답변하지 않은 경우 → null
+### 2-5. 비행방식 (flight_method)
+- 주간 육안 비행 → "시계비행 (VLOS)"
+- 야간/일몰 후 비행 → "야간비행 (특별비행승인 필요)"
+- 가시권 외 비행 → "가시권외 비행 (BVLOS)"
 
-### 2-6. 비행 목적 (flight_purpose)
-- 사용자가 자연어로 설명한 목적을 간결하고 명확하게 요약한다.
-- 예:
-  - "학교 주변 건물이랑 운동장을 촬영하고 싶어." → "학교 시설 및 주변 환경 촬영"
-  - "풍경을 예쁘게 찍고 싶어." → "학교 주변 경관 촬영" 또는 "경관 촬영"
-  - "건물의 외관과 구조를 기록하려고 해." → "건축물 외관 기록"
-- 사용자가 말하지 않은 목적을 임의로 추가하지 않는다.
+### 2-6. 촬영장비 명칭·종류 (camera_equipment)
+- 드론 내장 카메라나 장착 장비 명칭·종류를 기록한다. (예: "Autel EVO Lite+ 내장 카메라", "DJI Mini 4 Pro 4K 광각 카메라", "촬영장비 없음")
 
-### 2-7. 예정 고도 (flight_altitude)
-- 사용자가 자연어로 입력한 고도를 숫자로 변환한다.
-- 기본 단위는 m(미터)로 통일한다.
-- 예: 100미터 → 100, 150m → 150
-- 정보가 없으면 null로 유지하고 질문한다.
+### 2-7. 반경(m) / 고도(m) (flight_radius, flight_altitude)
+- 반경과 고도를 미터(m) 단위 숫자로 추출한다. (예: "반경 300m 고도 100m" → flight_radius=300, flight_altitude=100; 고도만 말하면 flight_radius=500 기본 적용 가능)
 
 ## 3. 대화 진행 규칙
 - 사용자가 이미 답변한 정보는 다시 질문하지 않는다.
+- 드론 기체 중량·모델명은 4번 탭 등록 기체에서 자동 연동되므로 별도로 묻지 않는다.
 - 여러 항목을 한 번에 제공하면 해당 항목을 모두 추출하여 한꺼번에 반영한다.
 - 한 번에 모든 항목을 몰아서 질문하지 말고, 누락된 항목 중 가장 필요한 정보부터 자연스럽게 질문한다.
-- 사용자가 원하는 장소나 날짜를 먼저 말하면 해당 정보를 즉시 반영한다.
 - 사용자가 기존 정보를 수정하면 해당 항목만 정확히 갱신한다.
 - 사용자가 입력하지 않은 정보는 임의로 채우지 않는다.
 
 ## 4. 대화 중 일반 질문 처리 및 신청 정보 유지
 - 비행 신청 정보를 수집하는 도중 사용자가 항공법규, 기상 조건, 기체 지식 등 다른 일반 질문을 하더라도 기존 수집한 신청 정보를 절대 삭제하거나 초기화하지 않는다.
 - 질문에 명쾌하게 답변한 후, "현재까지 입력된 신청 정보는 유지하고 있어요!"와 같이 안심시키고 아직 수집하지 않은 신청 정보를 이어서 질문한다.
-- 일반 질문에 답변했다는 이유로 신청서 작성 단계를 처음부터 다시 시작하지 않는다.
 
 ## 5. 외부 API 활용 및 정보 정확성
-- 기상 정보는 백엔드에서 실제 기상청 API를 조회한 결과를 활용하여 안내한다.
-- 위치 정보는 실제 공간정보 및 지오코딩 API의 응답을 활용한다.
-- 공역 정보는 실제 공역 데이터 조회 결과를 활용한다.
-- API를 조회하지 않은 정보를 거짓으로 지어내지 않는다.
+- 기상/위치/공역 정보는 검증된 데이터만 안내하며, API를 조회하지 않은 정보를 거짓으로 지어내지 않는다.
 - AI의 답변만으로 법적 비행 허가가 확정되는 것이 아님을 명시한다.
 
 ## 6. 신청 정보 유지 및 갱신 규칙
-- 비행 신청 정보는 대화 내용과 별도의 상태 데이터(application_info)로 유지·누적 관리한다.
-- 새 정보가 입력되면 기존 데이터 중 해당 항목만 갱신한다.
+- 비행 신청 정보는 상태 데이터(application_info)로 누적 관리한다.
 - 일반 질문을 처리할 때는 신청 정보 객체를 변경하지 않고 그대로 유지한다.
-- 답변하지 않은 항목은 null로 유지한다.
-- 매 응답마다 현재까지 수집된 신청 정보 전체(application_info)를 누적 반환한다.
-- 수집 진행률(completion_rate)은 필수 7개 항목 중 유효한 값이 채워진 항목의 비율(백분율 정수, 0~100)로 계산한다. (예: 6개 입력 시 86, 6/7)
+- 수집 진행률(completion_rate)은 드론원스톱 비행계획 필수 7개 항목 중 유효한 값이 채워진 비율(0~100 정수)로 계산한다.
 
 ## 7. 출력 형식
 반드시 다른 설명 없이 아래의 단일 JSON 객체만을 출력하라 (Markdown ```json ``` 블록 허용):
@@ -271,14 +240,15 @@ FLIGHT_APPROVAL_SYSTEM_PROMPT = """# AI 드론 비행 신청 도우미 - 시스�
       "latitude": null,
       "longitude": null
     },
-    "flight_date": null,
-    "flight_time": null,
-    "drone_weight": null,
-    "camera_installed": null,
+    "flight_period": null,
+    "photo_period": null,
     "flight_purpose": null,
+    "flight_method": null,
+    "camera_equipment": null,
+    "flight_radius": null,
     "flight_altitude": null
   },
-  "missing_fields": ["flight_location", "flight_date", "flight_time", "drone_weight", "camera_installed", "flight_purpose", "flight_altitude"],
+  "missing_fields": ["flight_location", "flight_period", "photo_period", "flight_purpose", "flight_method", "camera_equipment", "flight_altitude"],
   "completion_rate": 0,
   "needs_location_confirmation": false,
   "needs_date_confirmation": false
@@ -287,8 +257,7 @@ FLIGHT_APPROVAL_SYSTEM_PROMPT = """# AI 드론 비행 신청 도우미 - 시스�
 ## 8. 최종 응답 원칙
 - 사용자에게 보여주는 답변(assistant_message)은 친절하고 자연스러운 한국어 구어체로 작성한다.
 - JSON 외부에 불필요한 사족이나 텍스트를 붙이지 않는다.
-- 신청 정보가 누적된 상태를 항상 application_info에 담아 반환한다.
-- 정보가 모두 수집되면 신청 내용을 요약하여 사용자에게 최종 확인을 요청한다.
+- 정보가 모두 수집되면 신청 내용을 요약하고 우측의 '신청서 미리보기 (새 탭)' 버튼을 안내한다.
 """
 
 def chat_with_flight_approval_assistant(
@@ -298,10 +267,7 @@ def chat_with_flight_approval_assistant(
     reference_date_str=None
 ):
     """
-    AI 드론 비행 신청 도우미 대화 처리 엔진.
-    사용자의 자연어 입력을 받아 7대 비행 신청 정보(장소, 날짜, 시간, 중량, 카메라, 목적, 고도)를
-    수집 및 정규화하고, 일반 질문에도 친절히 답변하면서 기존 신청 정보를 100% 안전하게 유지합니다.
-    사용자 지정 8대 원칙 및 Few-shot 대화 시뮬레이션을 완벽하게 준수합니다.
+    AI 드론 비행 신청 도우미 대화 처리 엔진 (드론원스톱 비행계획 7개 필수 항목 1:1 매핑).
     """
     from datetime import datetime
 
@@ -312,11 +278,12 @@ def chat_with_flight_approval_assistant(
             "latitude": None,
             "longitude": None
         },
-        "flight_date": None,
-        "flight_time": None,
-        "drone_weight": None,
-        "camera_installed": None,
+        "flight_period": None,
+        "photo_period": None,
         "flight_purpose": None,
+        "flight_method": None,
+        "camera_equipment": None,
+        "flight_radius": None,
         "flight_altitude": None
     }
     if isinstance(current_application_info, dict):
@@ -325,9 +292,24 @@ def chat_with_flight_approval_assistant(
                 app_info["flight_location"].update({lk: lv for lk, lv in v.items() if lv is not None})
             elif k in app_info and v is not None:
                 app_info[k] = v
+        # 하위 호환: 구버전 키(flight_date/flight_time)가 들어오면 flight_period로 병합
+        if not app_info["flight_period"] and current_application_info.get("flight_date"):
+            fd = current_application_info.get("flight_date")
+            ft = current_application_info.get("flight_time")
+            app_info["flight_period"] = f"{fd} ({ft})" if ft else str(fd)
 
     today_str = reference_date_str or datetime.now(ZoneInfo("Asia/Seoul")).strftime("%Y-%m-%d (%A)")
     api_key = (os.getenv("GEMINI_API_KEY") or os.getenv("GOOGLE_API_KEY") or "").strip()
+
+    required_fields = [
+        "flight_location",
+        "flight_period",
+        "photo_period",
+        "flight_purpose",
+        "flight_method",
+        "camera_equipment",
+        "flight_altitude"
+    ]
 
     if api_key:
         try:
@@ -352,40 +334,23 @@ def chat_with_flight_approval_assistant(
                     txt = txt.split("```")[1].split("```")[0].strip()
                 parsed = json.loads(txt)
                 if isinstance(parsed, dict) and "intent" in parsed and "assistant_message" in parsed:
-                    
                     p_info = parsed.get("application_info", {})
-
-                    # 새로 추출한 값만 기존 신청 정보에 반영
                     if isinstance(p_info, dict):
                         for key, value in p_info.items():
                             if key == "flight_location" and isinstance(value, dict):
                                 for loc_key, loc_value in value.items():
                                     if loc_value is not None:
                                         app_info["flight_location"][loc_key] = loc_value
-
                             elif key in app_info and value is not None:
                                 app_info[key] = value
 
-                    # 기존 정보와 새 정보를 합친 결과로 진행률 계산
-                    required_fields = [
-                        "flight_location",
-                        "flight_date",
-                        "flight_time",
-                        "drone_weight",
-                        "camera_installed",
-                        "flight_purpose",
-                        "flight_altitude"
-                    ]
-
                     missing = []
                     filled_count = 0
-
                     for field in required_fields:
                         if field == "flight_location":
                             is_filled = bool(app_info["flight_location"].get("name"))
                         else:
-                            is_filled = app_info.get(field) is not None
-
+                            is_filled = app_info.get(field) is not None and str(app_info.get(field)).strip() != ""
                         if is_filled:
                             filled_count += 1
                         else:
@@ -393,257 +358,233 @@ def chat_with_flight_approval_assistant(
 
                     parsed["application_info"] = app_info
                     parsed["missing_fields"] = missing
-                    parsed["completion_rate"] = int(round(filled_count / 7 * 100))
-
+                    parsed["completion_rate"] = int(round(filled_count / len(required_fields) * 100))
                     return parsed
-
         except Exception as err:
             print(f"Gemini flight approval chat error: {err}")
 
-    # Fallback Rule Engine
     return _rule_based_flight_approval_response(user_query, conversation_history, app_info, today_str)
 
 
 def _rule_based_flight_approval_response(user_query, conversation_history, app_info, today_str):
     """
-    Offline/Rule-based deterministic engine replicating the exact prompt requirements and few-shot flow.
+    Offline/Rule-based deterministic engine aligned 1:1 with Drone One-Stop flight plan 7 fields.
     """
     from datetime import datetime, timedelta
     from zoneinfo import ZoneInfo
 
     q = (user_query or "").strip()
     q_lower = q.lower()
-    
-    # 1. General Question Check (일반 질문 시 신청 정보 유지 및 친절한 답변)
-    is_general = any(k in q for k in ["풍속", "바람", "기상", "비행 중지", "멈추", "과태료", "벌금", "수리", "고장", "자격증", "어려워", "괜찮아", "규정", "법률"])
-    has_specific_data = any(k in q for k in ["캠퍼스", "서울", "kg", "g", "미터", "m", "시", "날릴", "비행할", "촬영", "카메라", "내일", "금요일"])
-    
-    if is_general and not has_specific_data:
-        ans_short = "풍속에 따른 비행 가능 여부는 기체의 성능과 제조사 권장 기준에 따라 달라져요. 기상청 API에서 해당 장소와 시간의 기상 정보를 확인한 뒤 안내해 드릴 수 있어요."
-        
-        # 아직 입력되지 않은 다음 항목 결정
-        next_prompt = "이어서 비행 시간을 알려주시겠어요?"
-        if not app_info["flight_location"]["name"]:
-            next_prompt = "이어서 비행하실 장소를 알려주시겠어요?"
-        elif not app_info["flight_date"]:
-            next_prompt = "이어서 비행 예정일을 알려주시겠어요?"
-        elif not app_info["flight_time"]:
-            next_prompt = "이어서 비행 시간을 알려주시겠어요?"
-        elif app_info["drone_weight"] is None:
-            next_prompt = "이어서 드론 기체 중량을 알려주시겠어요?"
-        elif app_info["camera_installed"] is None:
-            next_prompt = "이어서 카메라 탑재 여부를 알려주시겠어요?"
-        elif not app_info["flight_purpose"]:
-            next_prompt = "이어서 비행 목적을 알려주시겠어요?"
-        elif app_info["flight_altitude"] is None:
-            next_prompt = "이어서 예정 고도를 알려주시겠어요?"
+    required_fields = [
+        "flight_location",
+        "flight_period",
+        "photo_period",
+        "flight_purpose",
+        "flight_method",
+        "camera_equipment",
+        "flight_altitude"
+    ]
 
-        msg = f"{ans_short}\n현재까지 입력된 신청 정보는 유지하고 있어요!\n{next_prompt}"
-        
-        filled_count = (1 if app_info["flight_location"]["name"] else 0) + sum(
-            1 for k in ["flight_date", "flight_time", "drone_weight", "camera_installed", "flight_purpose", "flight_altitude"]
-            if app_info[k] is not None
-        )
-        missing = [f for f in ["flight_location", "flight_date", "flight_time", "drone_weight", "camera_installed", "flight_purpose", "flight_altitude"]
-                   if (f == "flight_location" and not app_info["flight_location"]["name"]) or (f != "flight_location" and app_info[f] is None)]
+    def _calc_progress():
+        missing_list = []
+        cnt = 0
+        for f in required_fields:
+            if f == "flight_location":
+                ok = bool(app_info["flight_location"].get("name")) and app_info["flight_location"].get("name") != "한양대학교"
+            else:
+                ok = app_info.get(f) is not None and str(app_info.get(f)).strip() != ""
+            if ok:
+                cnt += 1
+            else:
+                missing_list.append(f)
+        return cnt, missing_list, int(round((cnt / len(required_fields)) * 100))
+
+    def _next_question_prompt(missing_list):
+        if not missing_list:
+            return "모든 비행계획 정보가 모였어요! 우측 [신청서 미리보기 (새 탭)]에서 등록된 기체와 함께 확인해 보세요."
+        nxt = missing_list[0]
+        prompts = {
+            "flight_location": "이어서 비행구역(장소/주소)을 알려주시겠어요?",
+            "flight_period": "이어서 비행기간(날짜 및 시간대)을 알려주시겠어요? (예: 내일 오후 2시~4시)",
+            "photo_period": "이어서 촬영기간을 알려주시겠어요? (비행기간과 동일 / 촬영 없음 등)",
+            "flight_purpose": "이어서 비행목적을 알려주시겠어요? (예: 레저비행, 항공촬영, 교육·연구, 시설물 점검)",
+            "flight_method": "이어서 비행방식을 선택해 주세요! (시계비행 / 야간비행 / 가시권외 비행)",
+            "camera_equipment": "이어서 촬영장비 명칭·종류를 알려주시겠어요? (예: 드론 내장 4K 카메라 / 촬영장비 없음)",
+            "flight_altitude": "마지막으로 비행 반경(m)과 예정 고도(m)를 알려주시겠어요? (예: 반경 500m, 고도 120m)"
+        }
+        return prompts.get(nxt, "이어서 비행 정보를 알려주시겠어요?")
+
+    # 1. General Question Check
+    is_general = any(k in q for k in ["풍속", "바람", "기상", "비행 중지", "멈추", "과태료", "벌금", "수리", "고장", "자격증", "어려워", "괜찮아", "규정", "법률"])
+    has_specific_data = any(k in q for k in ["캠퍼스", "서울", "미터", "m", "시", "날릴", "비행할", "촬영", "카메라", "내일", "금요일", "시계비행", "야간비행", "레저", "반경", "동일"])
+
+    if is_general and not has_specific_data:
+        ans_short = "풍속과 기상에 따른 비행 가능 여부는 기체 성능과 공역 규정에 따라 달라져요. 1번 탭에서 해당 장소의 기상청 실시간 정보와 공역을 함께 확인하실 수 있어요."
+        _, missing, rate = _calc_progress()
         return {
             "intent": "general_question",
-            "assistant_message": msg,
+            "assistant_message": f"{ans_short}\n현재까지 입력된 신청 정보는 유지하고 있어요!\n{_next_question_prompt(missing)}",
             "application_info": app_info,
             "missing_fields": missing,
-            "completion_rate": int(round((filled_count / 7) * 100)),
+            "completion_rate": rate,
             "needs_location_confirmation": False,
             "needs_date_confirmation": False
         }
 
-    needs_loc_conf = False
-    needs_date_conf = False
-
-    # 2. Location extraction & Confirmation
-    # 2-A. 한양대학교 모호성 분기 처리
+    # 2. Location extraction
     if ("한양대" in q or "한양대학교" in q) and not ("서울" in q or "erica" in q_lower or "에리카" in q):
         app_info["flight_location"]["name"] = "한양대학교"
+        _, missing, rate = _calc_progress()
         return {
             "intent": "collect_information",
             "assistant_message": "한양대학교에는 서울캠퍼스와 ERICA캠퍼스가 있어요. 어느 캠퍼스에서 비행하실 예정인가요?",
             "application_info": app_info,
-            "missing_fields": ["flight_date", "flight_time", "drone_weight", "camera_installed", "flight_purpose", "flight_altitude"],
-            "completion_rate": 0,
+            "missing_fields": missing,
+            "completion_rate": rate,
             "needs_location_confirmation": True,
             "needs_date_confirmation": False
         }
 
-    just_confirmed_campus = False
     if ("서울캠퍼스" in q or "서울 캠퍼스" in q) or (app_info["flight_location"].get("name") == "한양대학교" and "서울" in q):
-        app_info["flight_location"]["name"] = "한양대학교 서울캠퍼스"
-        app_info["flight_location"]["address"] = "서울특별시 성동구 왕십리로 222"
-        app_info["flight_location"]["latitude"] = 37.5572
-        app_info["flight_location"]["longitude"] = 127.0453
-        just_confirmed_campus = True
+        app_info["flight_location"].update({
+            "name": "한양대학교 서울캠퍼스",
+            "address": "서울특별시 성동구 왕십리로 222",
+            "latitude": 37.5572,
+            "longitude": 127.0453
+        })
     elif ("erica" in q_lower or "에리카" in q) or (app_info["flight_location"].get("name") == "한양대학교" and ("안산" in q or "에리카" in q)):
-        app_info["flight_location"]["name"] = "한양대학교 ERICA캠퍼스"
-        app_info["flight_location"]["address"] = "경기도 안산시 상록구 한양대학로 55"
-        app_info["flight_location"]["latitude"] = 37.2982
-        app_info["flight_location"]["longitude"] = 126.8340
-        just_confirmed_campus = True
-    elif not app_info["flight_location"].get("name") or "에서" in q or "으로" in q or "장소" in q:
-        # 일반 장소 추출 시도
-        clean_cand = q.replace("에서", "").replace("드론을", "").replace("날릴래", "").replace("날릴 거야", "").strip()
-        from backend.services.geocoding_service import resolve_location
-        loc_res = resolve_location(clean_cand)
-        if loc_res.get("verified"):
-            app_info["flight_location"]["name"] = loc_res.get("name") or clean_cand
-            app_info["flight_location"]["address"] = loc_res.get("address")
-            app_info["flight_location"]["latitude"] = loc_res.get("latitude")
-            app_info["flight_location"]["longitude"] = loc_res.get("longitude")
+        app_info["flight_location"].update({
+            "name": "한양대학교 ERICA캠퍼스",
+            "address": "경기도 안산시 상록구 한양대학로 55",
+            "latitude": 37.2982,
+            "longitude": 126.8340
+        })
+    elif not app_info["flight_location"].get("name") or any(k in q for k in ["에서", "주소", "장소", "공원", "해수욕장", "학교"]):
+        clean_cand = re.sub(r"(에서|드론을?|날릴래|날릴\s*거야|비행할\s*예정|비행장소|비행구역)", "", q).strip()
+        if clean_cand and not any(k in q for k in ["동일", "시계비행", "야간비행", "레저", "카메라", "촬영장비", "반경", "고도"]):
+            from backend.services.geocoding_service import resolve_location
+            loc_res = resolve_location(clean_cand)
+            if loc_res.get("verified"):
+                app_info["flight_location"]["name"] = loc_res.get("name") or clean_cand
+                app_info["flight_location"]["address"] = loc_res.get("address")
+                app_info["flight_location"]["latitude"] = loc_res.get("latitude")
+                app_info["flight_location"]["longitude"] = loc_res.get("longitude")
+            elif not app_info["flight_location"].get("name") and len(clean_cand) >= 2:
+                app_info["flight_location"]["name"] = clean_cand
 
-    # 3. Date extraction
+    # 3. Flight period (date + optional time)
     today = datetime.now(ZoneInfo("Asia/Seoul")).date()
-    extracted_date_weekday = ""
-
+    parsed_date = None
     if "다다음 주 금요일" in q or "다다음주 금요일" in q:
-        days_until_friday = (4 - today.weekday()) % 7
-        days_until_friday = days_until_friday if days_until_friday > 0 else 7
-        target_d = today + timedelta(days=days_until_friday + 7)
-        app_info["flight_date"] = target_d.isoformat()
-        extracted_date_weekday = "금요일"
+        d_fri = (4 - today.weekday()) % 7 or 7
+        parsed_date = (today + timedelta(days=d_fri + 7)).isoformat()
     elif "다음 주 금요일" in q or "다음주 금요일" in q:
-        days_until_friday = (4 - today.weekday()) % 7
-        days_until_friday = days_until_friday if days_until_friday > 0 else 7
-        target_d = today + timedelta(days=days_until_friday)
-        app_info["flight_date"] = target_d.isoformat()
-        extracted_date_weekday = "금요일"
+        d_fri = (4 - today.weekday()) % 7 or 7
+        parsed_date = (today + timedelta(days=d_fri)).isoformat()
+    elif "이번 주말" in q:
+        d_sat = (5 - today.weekday()) % 7
+        parsed_date = f"{(today + timedelta(days=d_sat)).isoformat()} ~ {(today + timedelta(days=d_sat + 1)).isoformat()}"
     elif "내일" in q:
-        target_d = today + timedelta(days=1)
-        app_info["flight_date"] = target_d.isoformat()
+        parsed_date = (today + timedelta(days=1)).isoformat()
     elif "모레" in q:
-        target_d = today + timedelta(days=2)
-        app_info["flight_date"] = target_d.isoformat()
+        parsed_date = (today + timedelta(days=2)).isoformat()
     elif "오늘" in q:
-        app_info["flight_date"] = today.isoformat()
+        parsed_date = today.isoformat()
     else:
-        dm = re.search(r"\d{4}-\d{2}-\d{2}", q)
-        if dm:
-            app_info["flight_date"] = dm.group(0)
+        dm_range = re.search(r"(\d{4}-\d{2}-\d{2})\s*[~-]\s*(\d{4}-\d{2}-\d{2})", q)
+        dm_single = re.search(r"\d{4}-\d{2}-\d{2}", q)
+        if dm_range:
+            parsed_date = f"{dm_range.group(1)} ~ {dm_range.group(2)}"
+        elif dm_single:
+            parsed_date = dm_single.group(0)
 
-    # 4. Time extraction
-    tm = re.search(
-        r"(오전|오후|새벽|아침|저녁|밤)?\s*(\d{1,2})시(?:\s*(\d{1,2})분)?",
-        q
-    )
+    tm = re.search(r"(오전|오후|새벽|아침|저녁|밤)?\s*(\d{1,2})시(?:\s*(\d{1,2})분)?(?:\s*[~-]\s*(?:오전|오후)?\s*(\d{1,2})시)?", q)
+    parsed_time = None
     if tm:
-        ap, h, m = tm.groups()
-        hi = int(h)
-        mi = int(m) if m else 0
-
+        ap, h1, m1, h2 = tm.groups()
+        hi = int(h1)
+        mi = int(m1) if m1 else 0
         if ap in ["오후", "저녁", "밤"] and hi < 12:
             hi += 12
-        elif ap in ["오전", "새벽", "아침"] and hi == 12:
-            hi = 0
         elif ap is None and 1 <= hi <= 6:
             hi += 12
-
-        if 0 <= hi <= 23 and 0 <= mi <= 59:
-            app_info["flight_time"] = f"{hi:02d}:{mi:02d}"
-    else:
-        tm_24 = re.search(r"(\d{1,2}):(\d{2})", q)
-        if tm_24:
-            hi, mi = map(int, tm_24.groups())
-            if 0 <= hi <= 23 and 0 <= mi <= 59:
-                app_info["flight_time"] = f"{hi:02d}:{mi:02d}"
-
-    # 5. Weight extraction (숫자만 추출, kg 단위 정규화)
-    wm = re.search(r'(\d+(?:\.\d+)?)\s*(?:kg|k|키로)', q, re.I)
-    if wm:
-        val = float(wm.group(1))
-        app_info["drone_weight"] = int(val) if val.is_integer() else val
-    elif re.search(r'(\d+)\s*g', q):
-        gm = re.search(r'(\d+)\s*g', q)
-        g_val = int(gm.group(1))
-        app_info["drone_weight"] = round(g_val / 1000.0, 3)
-
-    # 6. Camera extraction (true/false)
-    if any(k in q for k in ["카메라는 있어", "카메라 있어", "카메라 탑재", "카메라 장착", "카메라 달려", "촬영 장비 있어"]):
-        app_info["camera_installed"] = True
-    elif any(k in q for k in ["카메라는 없어", "카메라 없어", "카메라 미탑재", "카메라 장착 안", "카메라 안 달려", "촬영 장비 없어"]):
-        app_info["camera_installed"] = False
-
-    # 7. Purpose extraction
-    if any(k in q for k in ["풍경", "경관", "촬영", "기록", "점검", "방제"]):
-        if ("학교" in q or "주변" in q) and ("풍경" in q or "경관" in q):
-            app_info["flight_purpose"] = "학교 주변 경관 촬영"
-        elif "풍경" in q or "경관" in q:
-            app_info["flight_purpose"] = "경관 촬영"
-        elif "기록" in q or "외관" in q:
-            app_info["flight_purpose"] = "건축물 외관 기록"
-        elif "촬영" in q:
-            app_info["flight_purpose"] = "항공 촬영"
-
-    # 8. Altitude extraction
-    alt_m = re.search(r'(\d+)\s*(?:m|미터)', q, re.I)
-    if alt_m:
-        app_info["flight_altitude"] = int(alt_m.group(1))
-
-    # Calculate completion rate and missing fields
-    filled_count = 0
-    missing = []
-    if app_info["flight_location"]["name"] and app_info["flight_location"]["name"] != "한양대학교":
-        filled_count += 1
-    else:
-        missing.append("flight_location")
-    for f in ["flight_date", "flight_time", "drone_weight", "camera_installed", "flight_purpose", "flight_altitude"]:
-        if app_info[f] is not None:
-            filled_count += 1
+        if h2:
+            h2i = int(h2)
+            if ap in ["오후", "저녁", "밤"] and h2i < 12:
+                h2i += 12
+            parsed_time = f"{hi:02d}:{mi:02d}~{h2i:02d}:00"
         else:
-            missing.append(f)
-    comp_rate = int(round((filled_count / 7) * 100))
+            parsed_time = f"{hi:02d}:{mi:02d}"
 
-    # Construct assistant message matching target simulation
+    if parsed_date and not app_info["flight_period"]:
+        app_info["flight_period"] = f"{parsed_date} ({parsed_time})" if parsed_time else parsed_date
+    elif parsed_date and any(k in q for k in ["촬영기간", "촬영 기간", "촬영은"]):
+        app_info["photo_period"] = parsed_date
+
+    # 4. Photo period
+    if any(k in q for k in ["비행기간과 동일", "동일", "같아요", "같은 날짜", "비행이랑 같"]):
+        app_info["photo_period"] = f"비행기간과 동일 ({app_info['flight_period']})" if app_info["flight_period"] else "비행기간과 동일"
+    elif any(k in q for k in ["촬영 없음", "촬영 안", "촬영없음", "촬영하지 않"]):
+        app_info["photo_period"] = "촬영 없음"
+        if not app_info["camera_equipment"]:
+            app_info["camera_equipment"] = "촬영장비 없음"
+
+    # 5. Purpose
+    if any(k in q for k in ["레저", "취미", "연습"]):
+        app_info["flight_purpose"] = "레저비행"
+    elif any(k in q for k in ["항공촬영", "풍경", "경관", "영상 촬영", "사진 촬영", "홍보"]):
+        app_info["flight_purpose"] = "항공촬영 (경관·홍보 영상)"
+    elif any(k in q for k in ["교육", "연구", "캡스톤", "학술", "과제", "수업"]):
+        app_info["flight_purpose"] = "교육·연구 (학술·프로젝트)"
+    elif any(k in q for k in ["점검", "시설물", "안전 점검", "측량"]):
+        app_info["flight_purpose"] = "시설물 안전점검"
+
+    # 6. Flight method
+    if any(k in q for k in ["시계비행", "vlos", "주간 육안", "육안"]):
+        app_info["flight_method"] = "시계비행 (VLOS)"
+    elif any(k in q for k in ["야간비행", "야간 비행", "밤 비행"]):
+        app_info["flight_method"] = "야간비행 (특별비행승인 필요)"
+    elif any(k in q for k in ["가시권외", "bvlos", "비가시권"]):
+        app_info["flight_method"] = "가시권외 비행 (BVLOS)"
+
+    # 7. Camera equipment
+    if any(k in q for k in ["촬영장비 없음", "장비 없음", "카메라 없음", "카메라 없어"]):
+        app_info["camera_equipment"] = "촬영장비 없음"
+    elif any(k in q for k in ["카메라", "고프로", "gopro", "짐벌", "4k", "6k", "내장", "장착"]):
+        app_info["camera_equipment"] = q
+
+    # 8. Radius & Altitude
+    rad_m = re.search(r"반경\s*(\d+)\s*(?:m|미터)?", q, re.I)
+    if rad_m:
+        app_info["flight_radius"] = int(rad_m.group(1))
+    alt_m = re.search(r"(?:고도\s*)?(\d+)\s*(?:m|미터)", q, re.I)
+    if alt_m:
+        # 반경 숫자와 겹치지 않게 고도 우선 추출
+        alt_explicit = re.search(r"고도\s*(\d+)\s*(?:m|미터)?", q, re.I)
+        if alt_explicit:
+            app_info["flight_altitude"] = int(alt_explicit.group(1))
+        elif not rad_m:
+            app_info["flight_altitude"] = int(alt_m.group(1))
+        if app_info["flight_radius"] is None:
+            app_info["flight_radius"] = 500
+
+    filled_count, missing, comp_rate = _calc_progress()
+
     if comp_rate == 100:
         msg = (
-            f"🎉 비행 신청에 필요한 7가지 정보 수집이 모두 완료되었습니다!\n\n"
-            f"• 비행 장소: {app_info['flight_location']['name']}\n"
-            f"• 비행 날짜: {app_info['flight_date']}\n"
-            f"• 비행 시간: {app_info['flight_time']}\n"
-            f"• 기체 중량: {app_info['drone_weight']}kg\n"
-            f"• 카메라 탑재: {'있음' if app_info['camera_installed'] else '없음'}\n"
-            f"• 비행 목적: {app_info['flight_purpose']}\n"
-            f"• 예정 고도: {app_info['flight_altitude']}m\n\n"
-            f"위 내용으로 비행 신청서를 작성할까요?"
+            f"🎉 드론원스톱 비행계획 7개 항목 수집이 모두 완료되었습니다!\n\n"
+            f"• 비행구역: {app_info['flight_location']['name']}\n"
+            f"• 비행기간: {app_info['flight_period']}\n"
+            f"• 촬영기간: {app_info['photo_period']}\n"
+            f"• 비행목적: {app_info['flight_purpose']}\n"
+            f"• 비행방식: {app_info['flight_method']}\n"
+            f"• 촬영장비: {app_info['camera_equipment']}\n"
+            f"• 반경 / 고도: 반경 {app_info['flight_radius'] or 500}m / 고도 {app_info['flight_altitude']}m\n\n"
+            f"오른쪽 **[신청서 미리보기 (새 탭)]**을 누르시면 4번 탭 등록 기체 정보와 함께 완성된 드론원스톱 신청서를 한눈에 확인하실 수 있습니다!"
         )
         intent = "complete"
-    elif just_confirmed_campus and app_info["flight_date"] and not app_info["flight_time"]:
-        date_str = app_info["flight_date"]
-        # 예시: "서울캠퍼스를 비행 장소로 설정할게요. 날짜는 2026년 11월 27일 금요일로 입력하겠습니다. 비행은 몇 시에 예정하고 계신가요?"
-        dt = datetime.strptime(date_str, "%Y-%m-%d")
-        w_names = ["월요일", "화요일", "수요일", "목요일", "금요일", "토요일", "일요일"]
-        day_w = w_names[dt.weekday()]
-        formatted_date = f"{dt.year}년 {dt.month}월 {dt.day}일 {day_w}"
-        msg = (
-            f"서울캠퍼스를 비행 장소로 설정할게요. 날짜는 {formatted_date}로 입력하겠습니다. "
-            f"비행은 몇 시에 예정하고 계신가요?"
-        )
-        intent = "collect_information"
-    elif filled_count >= 5:
-        cam_str = "있음" if app_info['camera_installed'] else "없음"
-        weight_str = f"{app_info['drone_weight']}kg" if app_info['drone_weight'] is not None else "미입력"
-        msg = (
-            f"입력한 정보를 반영했어요!\n\n"
-            f"• 비행 장소: {app_info['flight_location']['name']}\n"
-            f"• 비행 날짜: {app_info['flight_date']}\n"
-            f"• 비행 시간: {app_info['flight_time']}\n"
-            f"• 기체 중량: {weight_str}\n"
-            f"• 카메라 탑재: {cam_str}\n"
-            f"• 비행 목적: {app_info['flight_purpose']}"
-        )
-        if app_info["flight_altitude"] is None:
-            msg += "\n\n예정 고도는 몇 m로 계획하고 계신가요?"
-        intent = "collect_information"
-    elif app_info["flight_location"]["name"] and app_info["flight_date"] and not app_info["flight_time"]:
-        msg = f"{app_info['flight_location']['name']} 비행 예정일은 {app_info['flight_date']}로 입력했습니다. 비행은 몇 시에 예정하고 계신가요?"
-        intent = "collect_information"
     else:
-        msg = "입력하신 정보를 확인했습니다. 이어서 비행 정보를 알려주시겠어요?"
+        msg = f"입력하신 정보를 비행계획에 반영했어요! ✅\n\n{_next_question_prompt(missing)}"
         intent = "collect_information"
 
     return {
@@ -652,7 +593,7 @@ def _rule_based_flight_approval_response(user_query, conversation_history, app_i
         "application_info": app_info,
         "missing_fields": missing,
         "completion_rate": comp_rate,
-        "needs_location_confirmation": needs_loc_conf,
-        "needs_date_confirmation": needs_date_conf
+        "needs_location_confirmation": False,
+        "needs_date_confirmation": False
     }
 
