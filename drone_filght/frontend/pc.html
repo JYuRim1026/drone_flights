@@ -1629,6 +1629,20 @@ button { cursor: pointer; }
 
             <div class="summary-list" id="summaryList"></div>
 
+            <!-- 4번 탭 등록 드론 기체 연동 선택기 -->
+            <div id="approvalDroneLinkBox" style="margin:12px 0; padding:11px 12px; background:#f8fafc; border:1px solid #cbd5e1; border-radius:10px;">
+              <div style="display:flex; justify-content:space-between; align-items:center; gap:6px; margin-bottom:6px;">
+                <span style="font-size:11.5px; font-weight:800; color:#1e3a8a;">🛸 비행장치 연동 (4번 탭 등록 기체)</span>
+                <button type="button" onclick="switchView('settings')" style="background:#eff6ff; color:#1d4ed8; border:1px solid #bfdbfe; border-radius:6px; padding:2px 7px; font-size:10.5px; font-weight:700; cursor:pointer;">⚙️ 기체 관리</button>
+              </div>
+              <select id="approvalDroneSelect" style="width:100%; padding:7px 9px; border:1px solid #cbd5e1; border-radius:8px; font-size:12px; font-weight:600; color:#0f172a; background:#ffffff;">
+                <option value="">등록된 드론 불러오는 중...</option>
+              </select>
+              <div id="approvalDroneMiniInfo" style="margin-top:6px; font-size:11px; color:#475569; line-height:1.45;">
+                4번 [설정 및 드론 관리] 탭에 기체를 등록하면 신청서 미리보기에 자동 반영됩니다.
+              </div>
+            </div>
+
             <div class="summary-actions">
               <button class="primary-btn" id="makeDocBtn">신청서 미리보기 (새 탭) ↗</button>
               <button class="ext-btn" id="autoFillExtBtn" style="display:none;">🛸 드론원스톱 신청서 자동 입력</button>
@@ -2350,6 +2364,97 @@ $('makeDocBtn')?.addEventListener('click', () => openDocInNewTab());
  * 2.1. Drone Fleet Management & Settings (View 4)
  * ------------------------------------------------------------- */
 let userDronesCache = [];
+let lastFlightCoords = null;
+
+function getActiveApprovalDrone() {
+  if (!Array.isArray(userDronesCache) || userDronesCache.length === 0) return null;
+  const selEl = $('approvalDroneSelect');
+  const selVal = selEl && selEl.value ? parseInt(selEl.value, 10) : null;
+  if (selVal) {
+    const foundBySelect = userDronesCache.find(d => d.drone_id === selVal);
+    if (foundBySelect) return foundBySelect;
+  }
+  if (selectedDroneId) {
+    const foundByState = userDronesCache.find(d => d.drone_id === selectedDroneId);
+    if (foundByState) return foundByState;
+  }
+  return userDronesCache[0];
+}
+
+function renderApprovalDroneMiniInfo() {
+  const mini = $('approvalDroneMiniInfo');
+  if (!mini) return;
+  const d = getActiveApprovalDrone();
+  if (!d) {
+    const loggedIn = Boolean(localStorage.getItem('sky_auth_token'));
+    mini.innerHTML = loggedIn
+      ? '등록된 드론이 없습니다. <b>[⚙️ 기체 관리]</b>에서 기체를 등록하면 신청서 비행장치 항목이 자동 입력됩니다.'
+      : '로그인 후 <b>4번 탭</b>에 기체를 등록하면 신청서 미리보기에 기체 정보가 자동 연동됩니다.';
+    return;
+  }
+  const insColor = d.insurance_status === '가입' ? '#059669' : '#dc2626';
+  mini.innerHTML = `
+    <div style="display:flex; flex-wrap:wrap; gap:4px; margin-bottom:4px;">
+      <span style="background:#e0f2fe; color:#0369a1; padding:1px 6px; border-radius:4px; font-weight:700;">${escapeHtml(d.drone_type || '무인멀티콥터')}</span>
+      <span style="background:#f1f5f9; color:#334155; padding:1px 6px; border-radius:4px; font-weight:700;">${escapeHtml(d.takeoff_weight || '249g')}</span>
+      <span style="background:#ecfdf5; color:#047857; padding:1px 6px; border-radius:4px; font-weight:700;">${escapeHtml(d.purpose || '비영리')}</span>
+      <span style="background:#fff; border:1px solid #e2e8f0; color:${insColor}; padding:1px 6px; border-radius:4px; font-weight:700;">보험 ${escapeHtml(d.insurance_status || '미가입')}</span>
+    </div>
+    <div style="color:#64748b; font-size:10.5px;">
+      제작사: <b>${escapeHtml(d.manufacturer || '-')}</b> · 신고번호: <b>${escapeHtml(d.report_number || '미신고(2kg 미만)')}</b>${d.serial_number ? ` · S/N: <b>${escapeHtml(d.serial_number)}</b>` : ''}
+    </div>
+  `;
+}
+
+function syncApprovalDroneSelector() {
+  const sel = $('approvalDroneSelect');
+  if (sel) {
+    if (!Array.isArray(userDronesCache) || userDronesCache.length === 0) {
+      sel.innerHTML = '<option value="">등록된 드론 없음 (4번 탭에서 등록)</option>';
+    } else {
+      const targetId = selectedDroneId && userDronesCache.some(d => d.drone_id === selectedDroneId)
+        ? selectedDroneId
+        : userDronesCache[0].drone_id;
+      selectedDroneId = targetId;
+      sel.innerHTML = userDronesCache.map(d => {
+        const label = `[${d.drone_type || '무인멀티콥터'}] ${d.model_name} (${d.takeoff_weight || '249g'}${d.manufacturer ? ' · ' + d.manufacturer : ''})`;
+        return `<option value="${d.drone_id}" ${d.drone_id === targetId ? 'selected' : ''}>${escapeHtml(label)}</option>`;
+      }).join('');
+    }
+  }
+  renderApprovalDroneMiniInfo();
+  if ($('makeDocBtn') && userDronesCache.length > 0) {
+    $('makeDocBtn').disabled = false;
+  }
+  if ($('downloadDocBtn') && userDronesCache.length > 0) {
+    $('downloadDocBtn').disabled = false;
+  }
+}
+
+$('approvalDroneSelect')?.addEventListener('change', (e) => {
+  const id = parseInt(e.target.value, 10);
+  if (!isNaN(id)) {
+    selectedDroneId = id;
+    updateDroneCardHighlight();
+  }
+  renderApprovalDroneMiniInfo();
+});
+
+async function ensureUserDronesLoaded() {
+  const token = localStorage.getItem('sky_auth_token');
+  if (!token) {
+    userDronesCache = [];
+    selectedDroneId = null;
+    syncApprovalDroneSelector();
+    return [];
+  }
+  if (Array.isArray(userDronesCache) && userDronesCache.length > 0) {
+    syncApprovalDroneSelector();
+    return userDronesCache;
+  }
+  await loadUserDrones();
+  return userDronesCache;
+}
 
 function getAuthHeaders() {
   const token = localStorage.getItem('sky_auth_token');
@@ -2370,6 +2475,9 @@ async function loadUserDrones() {
   const savedUserJson = localStorage.getItem('sky_auth_user');
 
   if (!token || !savedUserJson) {
+    userDronesCache = [];
+    selectedDroneId = null;
+    syncApprovalDroneSelector();
     if (statusNotice) statusNotice.innerHTML = '<span style="color:#dc2626;">⚠️ 로그인이 필요합니다.</span> 보유 드론을 안전하게 보관하고 관리하려면 먼저 로그인해 주세요.';
     if (btnGoLogin) btnGoLogin.style.display = 'inline-flex';
     if (container) {
@@ -2415,6 +2523,7 @@ async function loadUserDrones() {
     if (drones.length > 0 && !selectedDroneId) {
       selectDroneForViewing(drones[0].drone_id);
     }
+    syncApprovalDroneSelector();
   } catch(e) {
     if (container) {
       container.innerHTML = `
@@ -2504,6 +2613,7 @@ function selectDroneForViewing(droneId) {
 
   // 좌측 카드 하이라이트 갱신
   updateDroneCardHighlight();
+  syncApprovalDroneSelector();
 
   // 우측 폼에 선택한 드론의 모든 정보 자동 채우기
   $('formDroneId').value = drone.drone_id;
@@ -3508,7 +3618,97 @@ if ($('sidebarToggleBtn')) $('sidebarToggleBtn').addEventListener('click', toggl
 /* -------------------------------------------------------------
  * 3. Open Document in New Tab (3번 메뉴 구현)
  * ------------------------------------------------------------- */
-function openDocInNewTab() {
+function buildApplicationPlainText(selectedDrone) {
+  const d = selectedDrone || getActiveApprovalDrone();
+  let savedUser = null;
+  try { savedUser = JSON.parse(localStorage.getItem('sky_auth_user') || 'null'); } catch(e) {}
+  const pilotName = (d && d.owner_name) || (savedUser && (savedUser.full_name || savedUser.username)) || '미입력';
+  const pilotPhone = (d && d.phone_number) || (savedUser && savedUser.phone) || '미입력';
+  const coordStr = lastFlightCoords
+    ? `위도 ${Number(lastFlightCoords.lat).toFixed(5)}°, 경도 ${Number(lastFlightCoords.lon).toFixed(5)}°`
+    : '비행구역 설정 시 자동 지정';
+  const cameraEquip = flightData.camera && flightData.camera !== 'false' && flightData.camera !== '카메라 없음'
+    ? (d ? `${d.model_name} 내장/탑재 카메라 (${flightData.camera})` : flightData.camera)
+    : (flightData.camera || '미입력');
+
+  return `[초경량비행장치 비행 승인 신청서 초안 - 스카이 커맨드]
+발행일자: ${new Date().toLocaleDateString('ko-KR')}
+
+[1. 비행계획]
+- 비행기간: ${flightData.date || '미입력'} (${flightData.time || '미입력'})
+- 촬영기간: ${flightData.camera && flightData.camera !== 'false' && flightData.camera !== '카메라 없음' ? (flightData.date || '비행기간과 동일') : '해당 없음'}
+- 비행목적: ${flightData.purpose || '미입력'}
+- 비행방식: 시계비행
+- 촬영장비 명칭·종류: ${cameraEquip}
+- 비행구역 주소: ${flightData.location || (lastFlightCoords && lastFlightCoords.address) || '미입력'}
+- 비행구역 좌표: ${coordStr}
+- 반경 / 고도: 반경 500m / ${flightData.altitude || '150m 이하'}
+- 안전관리 대책: 비행 전후 기상 확인, 시계비행 150m 고도 준수, 비상 착륙 공간 확보
+
+[2. 비행장치 (4번 탭 등록 기체 연동)]
+${d ? `- 종류: ${d.drone_type || '무인멀티콥터'}
+- 신고번호: ${d.report_number || '미신고 (최대이륙중량 2kg 미만 비영리 면제)'}
+- 모델명: ${d.model_name || '미입력'}
+- 용도: ${d.purpose || '비영리'}
+- 제작자: ${d.manufacturer || '미입력'}
+- 운용유형: ${d.operation_type || '비연구용'}
+- 규격: ${d.specifications || '미입력'}
+- 자체중량: ${d.takeoff_weight || '249g'}
+- 소유자: ${d.owner_name || '미입력'}
+- 전화번호: ${d.phone_number || '미입력'}
+- 안전성인증서번호 / 유효만료기간: ${d.safety_cert_number || '해당 없음'} / ${d.cert_expiry_date || '-'}
+- 보험가입유무: ${d.insurance_status || '미가입'}
+- 제작번호(시리얼번호): ${d.serial_number || '미입력'}
+- 상세설명: ${d.description || '-'}` : `- 등록 기체 미연동 (채팅 입력 기체 중량: ${flightData.weight || '미입력'})
+- 안내: 4번 [설정 및 드론 관리] 탭에서 기체를 등록하면 비행장치 전체 항목이 자동 반영됩니다.`}
+
+[3. 조종자]
+- 성명: ${pilotName}
+- 전화번호: ${pilotPhone}
+- 자격번호 또는 비행경력: (드론원스톱 제출 시 250g 초과 자격번호 / 250g 이하 경력 개월 수 입력)`;
+}
+
+async function openDocInNewTab() {
+  // 팝업 차단을 피하기 위해 사용자 클릭 시점에 먼저 새 탭을 열어두고, 최신 등록 기체를 안전하게 동기화
+  const previewWin = window.open('', '_blank');
+  if (!previewWin) {
+    toast('브라우저 팝업 차단이 활성화되어 있습니다. 팝업을 허용한 뒤 다시 눌러주세요.');
+    return;
+  }
+  previewWin.document.write('<!DOCTYPE html><html lang="ko"><head><meta charset="utf-8"><title>신청서 불러오는 중...</title></head><body style="font-family:sans-serif;padding:40px;text-align:center;color:#334155;">드론 기체 정보와 비행 계획을 신청서 양식에 연동하는 중입니다...</body></html>');
+
+  await ensureUserDronesLoaded();
+
+  const drones = Array.isArray(userDronesCache) ? userDronesCache : [];
+  const activeDrone = getActiveApprovalDrone();
+  let savedUser = null;
+  try { savedUser = JSON.parse(localStorage.getItem('sky_auth_user') || 'null'); } catch(e) {}
+
+  const safeData = {
+    flight: {
+      location: flightData.location || (lastFlightCoords && lastFlightCoords.address) || '',
+      date: flightData.date || '',
+      time: flightData.time || '',
+      weight: flightData.weight || '',
+      camera: flightData.camera || '',
+      purpose: flightData.purpose || '',
+      altitude: flightData.altitude || '',
+      coords: lastFlightCoords
+        ? `위도 ${Number(lastFlightCoords.lat).toFixed(5)}°, 경도 ${Number(lastFlightCoords.lon).toFixed(5)}°`
+        : '',
+      zoneName: (lastFlightCoords && lastFlightCoords.zoneName) || ''
+    },
+    drones: drones,
+    selectedDroneId: activeDrone ? activeDrone.drone_id : null,
+    user: {
+      name: (savedUser && (savedUser.full_name || savedUser.username)) || '',
+      email: (savedUser && savedUser.email) || '',
+      phone: (savedUser && savedUser.phone) || ''
+    },
+    issuedAt: new Date().toLocaleDateString('ko-KR')
+  };
+  const safeJson = JSON.stringify(safeData).replace(/</g, '\\u003c');
+
   const docHtml = `
   <!DOCTYPE html>
   <html lang="ko">
@@ -3516,46 +3716,438 @@ function openDocInNewTab() {
     <meta charset="utf-8">
     <title>초경량비행장치 비행 승인 신청서 미리보기 - 스카이 커맨드</title>
     <style>
-      body { font-family: 'Malgun Gothic', sans-serif; padding: 40px; background: #f8fafc; color: #1e293b; line-height: 1.8; }
-      .doc-paper { max-width: 800px; margin: auto; background: white; padding: 50px; border: 1px solid #cbd5e1; box-shadow: 0 10px 30px rgba(0,0,0,0.08); border-radius: 8px; }
-      h1 { text-align: center; font-size: 24px; margin-bottom: 6px; color: #0f172a; }
-      .sub { text-align: center; font-size: 13px; color: #64748b; margin-bottom: 30px; }
-      table { width: 100%; border-collapse: collapse; margin: 20px 0; }
-      th, td { border: 1px solid #cbd5e1; padding: 12px 14px; font-size: 13px; text-align: left; }
-      th { background: #f1f5f9; width: 30%; color: #1e293b; font-weight: 700; }
-      .note { background: #eff6ff; border: 1px solid #bfdbfe; padding: 14px; border-radius: 6px; font-size: 12px; color: #1e40af; margin-top: 24px; }
-      .btn-bar { text-align: center; margin-top: 30px; }
-      .print-btn { background: #1e3a8a; color: white; border: none; padding: 12px 24px; border-radius: 6px; font-size: 14px; font-weight: bold; cursor: pointer; }
-      .print-btn:hover { background: #2563eb; }
+      * { box-sizing: border-box; }
+      body { font-family: 'Malgun Gothic', 'Apple SD Gothic Neo', sans-serif; padding: 28px 18px; background: #f1f5f9; color: #1e293b; line-height: 1.65; margin: 0; }
+      .doc-paper { max-width: 900px; margin: auto; background: #ffffff; padding: 38px 42px; border: 1px solid #cbd5e1; box-shadow: 0 12px 32px rgba(15,23,42,0.08); border-radius: 10px; }
+      .doc-header { border-bottom: 2.5px solid #0f172a; padding-bottom: 14px; margin-bottom: 22px; }
+      h1 { text-align: center; font-size: 23px; margin: 0 0 6px 0; color: #0f172a; letter-spacing: -0.3px; }
+      .sub { text-align: center; font-size: 12.5px; color: #64748b; }
+      .toolbar { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; background: #eff6ff; border: 1px solid #bfdbfe; border-radius: 10px; padding: 12px 14px; margin-bottom: 24px; }
+      .toolbar-left { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; font-size: 12.5px; font-weight: 700; color: #1e3a8a; }
+      .toolbar select { padding: 6px 10px; border: 1px solid #93c5fd; border-radius: 7px; font-size: 12.5px; font-weight: 700; color: #0f172a; background: #fff; min-width: 240px; }
+      .toolbar-btns { display: flex; gap: 8px; flex-wrap: wrap; }
+      .btn { border: none; padding: 8px 14px; border-radius: 7px; font-size: 12.5px; font-weight: 700; cursor: pointer; text-decoration: none; display: inline-flex; align-items: center; gap: 5px; }
+      .btn-primary { background: #1e3a8a; color: #fff; }
+      .btn-primary:hover { background: #2563eb; }
+      .btn-copy { background: #0f766e; color: #fff; }
+      .btn-copy:hover { background: #0d9488; }
+      .btn-link { background: #ffffff; color: #1e40af; border: 1px solid #93c5fd; }
+      .section-head { display: flex; justify-content: space-between; align-items: flex-end; gap: 10px; flex-wrap: wrap; margin: 26px 0 8px 0; padding-bottom: 6px; border-bottom: 2px solid #334155; }
+      .section-head h2 { margin: 0; font-size: 16px; color: #0f172a; display: flex; align-items: center; gap: 6px; }
+      .section-badge { font-size: 11px; font-weight: 700; padding: 2px 8px; border-radius: 99px; background: #dbeafe; color: #1d4ed8; }
+      .section-hint { font-size: 11.5px; color: #b91c1c; font-weight: 600; }
+      table.form-table { width: 100%; border-collapse: collapse; margin: 0 0 14px 0; table-layout: fixed; }
+      table.form-table th, table.form-table td { border: 1px solid #cbd5e1; padding: 9px 11px; font-size: 12.5px; text-align: left; vertical-align: middle; word-break: keep-all; }
+      table.form-table th { background: #f8fafc; color: #1e293b; font-weight: 700; width: 19%; }
+      table.form-table td { background: #ffffff; color: #0f172a; width: 31%; }
+      .req { color: #dc2626; margin-left: 2px; }
+      .muted { color: #94a3b8; }
+      .radio-group { display: inline-flex; gap: 14px; align-items: center; font-weight: 600; }
+      .radio-on { color: #1d4ed8; font-weight: 800; }
+      .radio-off { color: #94a3b8; }
+      .sub-table { width: 100%; border-collapse: collapse; margin: 0; }
+      .sub-table th, .sub-table td { border: 1px solid #e2e8f0; padding: 6px 9px; font-size: 12px; }
+      .sub-table th { background: #f8fafc; width: 22%; color: #475569; }
+      .drone-list-table { width: 100%; border-collapse: collapse; margin-top: 8px; }
+      .drone-list-table th, .drone-list-table td { border: 1px solid #cbd5e1; padding: 8px 10px; font-size: 12px; text-align: center; }
+      .drone-list-table th { background: #f1f5f9; color: #334155; font-weight: 700; }
+      .drone-list-table tr.active-row td { background: #eff6ff; font-weight: 700; color: #1e3a8a; }
+      .drone-list-table tbody tr { cursor: pointer; }
+      .drone-list-table tbody tr:hover td { background: #f8fafc; }
+      .inline-input { width: 100%; border: 1px dashed #cbd5e1; border-radius: 5px; padding: 5px 8px; font-size: 12.5px; color: #0f172a; font-family: inherit; background: #fcfdff; }
+      .inline-input:focus { outline: none; border-color: #2563eb; background: #fff; }
+      .empty-drone-banner { background: #fffbeb; border: 1px solid #fcd34d; color: #92400e; padding: 12px 14px; border-radius: 8px; font-size: 12.5px; margin-bottom: 12px; }
+      .note { background: #eff6ff; border: 1px solid #bfdbfe; padding: 13px 15px; border-radius: 8px; font-size: 12px; color: #1e40af; margin-top: 22px; line-height: 1.6; }
+      .toast-copy { position: fixed; bottom: 24px; left: 50%; transform: translateX(-50%); background: #0f172a; color: #fff; padding: 10px 18px; border-radius: 99px; font-size: 12.5px; font-weight: 700; display: none; box-shadow: 0 8px 20px rgba(0,0,0,0.25); }
+      @media print {
+        body { background: #fff; padding: 0; }
+        .doc-paper { box-shadow: none; border: none; padding: 10px; max-width: 100%; }
+        .no-print { display: none !important; }
+        .inline-input { border: none; padding: 0; background: transparent; }
+      }
     </style>
   </head>
   <body>
     <div class="doc-paper">
-      <h1>초경량비행장치 비행 승인 신청서 (미리보기)</h1>
-      <div class="sub">대한민국 국토교통부 드론원스톱 표준 서식 기준 · Sky Command 자동 생성 초안</div>
-      <table>
-        <tr><th>비행 목적</th><td>${flightData.purpose || '미입력'}</td></tr>
-        <tr><th>비행 장소 (위치)</th><td>${flightData.location || '미입력'}</td></tr>
-        <tr><th>비행 일자 및 시간</th><td>${flightData.date || '미입력'} (${flightData.time || '미입력'})</td></tr>
-        <tr><th>예정 고도 / 반경</th><td>${flightData.altitude || '미입력'} / 반경 500m</td></tr>
-        <tr><th>기체 모델 / 중량</th><td>${flightData.weight || '미입력'}</td></tr>
-        <tr><th>카메라 탑재 여부</th><td>${flightData.camera || '미입력'}</td></tr>
-        <tr><th>안전 관리 대책</th><td>비행 전후 기상 확인, 시계비행 150m 고도 준수, 비상 착륙 공간 확보</td></tr>
-        <tr><th>비상 연락처</th><td>010-0000-0000 (신청인 대표)</td></tr>
-      </table>
-      <div class="note">
-        <b>💡 행정 안내:</b> 본 문서는 스카이 커맨드 AI 어시스턴트가 생성한 공식 신청서 초안입니다. 실제 최종 제출은 공식 플랫폼인 <a href="https://drone.onestop.go.kr/" target="_blank">드론원스톱(drone.onestop.go.kr)</a>에서 최종 확인 후 완료하시기 바랍니다.
+      <div class="doc-header">
+        <h1>초경량비행장치 비행 승인 신청서 (미리보기)</h1>
+        <div class="sub">국토교통부 드론원스톱(drone.onestop.go.kr) 표준 서식 기준 · 비행계획 / 비행장치 / 조종자 통합 미리보기 · 발행일 ${escapeHtml(safeData.issuedAt)}</div>
       </div>
-      <div class="btn-bar">
-        <button class="print-btn" onclick="window.print()">🖨️ 인쇄 또는 PDF로 저장</button>
+
+      <div class="toolbar no-print">
+        <div class="toolbar-left">
+          <span>🛸 4번 탭 등록 기체 선택:</span>
+          <select id="previewDroneSelect"></select>
+        </div>
+        <div class="toolbar-btns">
+          <button type="button" class="btn btn-copy" id="btnCopyAll">📋 전체 신청서 복사</button>
+          <button type="button" class="btn btn-primary" onclick="window.print()">🖨️ 인쇄 / PDF 저장</button>
+          <a class="btn btn-link" href="https://drone.onestop.go.kr/" target="_blank" rel="noopener">드론원스톱 ↗</a>
+        </div>
+      </div>
+
+      <!-- 1. 비행계획 -->
+      <div class="section-head">
+        <h2>1. 비행계획 <span class="section-badge">비행 조건 자동 연동</span></h2>
+        <span class="section-hint">※ R-75 서울지역 최대 2일 / 일반 공역 최대 12개월</span>
+      </div>
+      <table class="form-table">
+        <tr>
+          <th>비행기간<span class="req">*</span></th>
+          <td colspan="3" id="pvFlightPeriod"></td>
+        </tr>
+        <tr>
+          <th>촬영기간<span class="req">*</span></th>
+          <td colspan="3" id="pvPhotoPeriod"></td>
+        </tr>
+        <tr>
+          <th>비행목적<span class="req">*</span></th>
+          <td id="pvPurpose"></td>
+          <th>비행방식<span class="req">*</span></th>
+          <td>시계비행 (VLOS)</td>
+        </tr>
+        <tr>
+          <th>촬영장비 명칭·종류<span class="req">*</span></th>
+          <td colspan="3" id="pvCameraEquip"></td>
+        </tr>
+        <tr>
+          <th>비행구역<span class="req">*</span></th>
+          <td colspan="3" style="padding:0;">
+            <table class="sub-table">
+              <tr><th>주소</th><td id="pvAddress"></td></tr>
+              <tr><th>좌표</th><td id="pvCoords"></td></tr>
+              <tr><th>반경(m) / 고도(m)</th><td id="pvRadiusAlt"></td></tr>
+            </table>
+          </td>
+        </tr>
+        <tr>
+          <th>기타 및 안전대책</th>
+          <td colspan="3" id="pvSafetyNote">비행 전후 기상 확인, 시계비행 150m 이하 고도 준수, 비상 착륙 공간 확보 및 인명 안전거리 유지</td>
+        </tr>
+      </table>
+
+      <!-- 2. 비행장치 (4번 탭 연동) -->
+      <div class="section-head">
+        <h2>2. 비행장치 <span class="section-badge" id="pvDroneSourceBadge">4번 탭 기체 연동</span></h2>
+        <span class="section-hint">※ 최대이륙중량 2kg 미만 비영리 용도는 신고번호 미입력 가능</span>
+      </div>
+      <div id="pvEmptyDroneBanner" class="empty-drone-banner" style="display:none;">
+        ⚠️ 현재 4번 <b>[설정 및 드론 관리]</b> 탭에 등록된 기체가 없어 채팅 입력 정보만 표시됩니다. 4번 탭에서 드론 기체를 저장하면 아래 비행장치 14개 항목이 자동으로 채워집니다.
+      </div>
+      <table class="form-table">
+        <tr>
+          <th>종류<span class="req">*</span></th>
+          <td id="pvDroneType"></td>
+          <th>신고번호</th>
+          <td id="pvReportNum"></td>
+        </tr>
+        <tr>
+          <th>모델명<span class="req">*</span></th>
+          <td id="pvModelName"></td>
+          <th>용도<span class="req">*</span></th>
+          <td id="pvDronePurpose"></td>
+        </tr>
+        <tr>
+          <th>제작자<span class="req">*</span></th>
+          <td id="pvManufacturer"></td>
+          <th>운용유형<span class="req">*</span></th>
+          <td id="pvOpType"></td>
+        </tr>
+        <tr>
+          <th>규격<span class="req">*</span></th>
+          <td id="pvSpecs"></td>
+          <th>자체중량<span class="req">*</span></th>
+          <td id="pvWeight"></td>
+        </tr>
+        <tr>
+          <th>소유자<span class="req">*</span></th>
+          <td id="pvOwner"></td>
+          <th>전화번호<span class="req">*</span></th>
+          <td id="pvOwnerPhone"></td>
+        </tr>
+        <tr>
+          <th>안전성인증서번호<br>/ 유효만료기간</th>
+          <td colspan="3" id="pvSafetyCert"></td>
+        </tr>
+        <tr>
+          <th>보험가입유무</th>
+          <td id="pvInsurance"></td>
+          <th>상세설명</th>
+          <td id="pvDesc"></td>
+        </tr>
+        <tr>
+          <th>제작번호 (시리얼)<span class="req">*</span></th>
+          <td colspan="3" id="pvSerial"></td>
+        </tr>
+      </table>
+
+      <!-- 등록된 비행장치 목록 (드론원스톱 하단 목록 테이블과 동일 구조) -->
+      <div style="font-size:12px; font-weight:700; color:#334155; margin:6px 0 4px 0;">
+        📋 내 등록 비행장치 목록 (<span id="pvDroneTotalCount">0</span>건 · 행을 클릭하면 위 서식에 즉시 반영됩니다)
+      </div>
+      <table class="drone-list-table">
+        <thead>
+          <tr>
+            <th style="width:8%;">No.</th>
+            <th style="width:20%;">종류</th>
+            <th style="width:20%;">신고번호</th>
+            <th style="width:24%;">형식·모델</th>
+            <th style="width:16%;">제작사</th>
+            <th style="width:12%;">자체중량</th>
+          </tr>
+        </thead>
+        <tbody id="pvDroneListBody"></tbody>
+      </table>
+
+      <!-- 3. 조종자 -->
+      <div class="section-head">
+        <h2>3. 조종자 <span class="section-badge">인쇄 전 직접 보완 가능</span></h2>
+        <span class="section-hint">※ 250g 초과: 자격번호 입력 / 250g 이하: 비행경력 개월 수 입력</span>
+      </div>
+      <table class="form-table">
+        <tr>
+          <th>성명<span class="req">*</span></th>
+          <td><input class="inline-input" id="pvPilotName" placeholder="조종자 성명 입력"></td>
+          <th>생년월일<span class="req">*</span></th>
+          <td><input class="inline-input" id="pvPilotBirth" placeholder="예: 2000-01-01"></td>
+        </tr>
+        <tr>
+          <th>소속</th>
+          <td><input class="inline-input" id="pvPilotOrg" placeholder="예: 개인 / 대학교"></td>
+          <th>직책</th>
+          <td><input class="inline-input" id="pvPilotRole" placeholder="예: 조종자 / 학생"></td>
+        </tr>
+        <tr>
+          <th>전화번호<span class="req">*</span></th>
+          <td colspan="3"><input class="inline-input" id="pvPilotPhone" placeholder="예: 010-0000-0000"></td>
+        </tr>
+        <tr>
+          <th>주소<span class="req">*</span></th>
+          <td colspan="3"><input class="inline-input" id="pvPilotAddr" placeholder="조종자 거주지 또는 기관 주소 입력"></td>
+        </tr>
+        <tr>
+          <th>자격번호 또는<br>비행경력<span class="req">*</span></th>
+          <td colspan="3"><input class="inline-input" id="pvPilotLicense" placeholder="최대이륙중량 250g 초과: 자격번호 / 250g 이하: 비행경력 개월 수 (예: 6개월)"></td>
+        </tr>
+      </table>
+
+      <div class="note">
+        <b>💡 행정 안내:</b> 본 문서는 <b>스카이 커맨드</b>의 비행 계획과 <b>4번 탭 등록 드론 기체 정보</b>를 국토교통부 드론원스톱 양식에 맞춰 한눈에 확인할 수 있도록 자동 생성한 미리보기 초안입니다.
+        실제 최종 제출은 <a href="https://drone.onestop.go.kr/" target="_blank" rel="noopener">드론원스톱(drone.onestop.go.kr)</a>에서 완료해 주세요.
       </div>
     </div>
+
+    <div class="toast-copy" id="copyToast">✓ 전체 신청서 내용이 클립보드에 복사되었습니다.</div>
+
+    <script>
+      const DATA = ${safeJson};
+      let currentDroneId = DATA.selectedDroneId;
+
+      function esc(v) {
+        if (v === null || v === undefined || v === '') return '';
+        return String(v).replace(/[&<>"']/g, m => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[m]));
+      }
+      function valOrDash(v, fallback = '미입력') {
+        return v ? esc(v) : '<span class="muted">' + esc(fallback) + '</span>';
+      }
+      function radioView(selected, options) {
+        return '<div class="radio-group">' + options.map(opt => {
+          const on = (selected || options[0]) === opt;
+          return '<span class="' + (on ? 'radio-on' : 'radio-off') + '">' + (on ? '◉ ' : '○ ') + esc(opt) + '</span>';
+        }).join('') + '</div>';
+      }
+
+      function getCurrentDrone() {
+        if (!DATA.drones || DATA.drones.length === 0) return null;
+        return DATA.drones.find(d => d.drone_id === currentDroneId) || DATA.drones[0];
+      }
+
+      function renderAll() {
+        const f = DATA.flight || {};
+        const d = getCurrentDrone();
+
+        // 1. 비행계획
+        document.getElementById('pvFlightPeriod').innerHTML = f.date
+          ? esc(f.date) + (f.time ? ' (' + esc(f.time) + ')' : '')
+          : '<span class="muted">미입력 (2번 대화 탭에서 입력)</span>';
+        const hasCam = f.camera && f.camera !== 'false' && f.camera !== '카메라 없음';
+        document.getElementById('pvPhotoPeriod').innerHTML = hasCam
+          ? (f.date ? esc(f.date) + ' (비행기간과 동일)' : '비행기간과 동일')
+          : '<span class="muted">촬영 없음 / 미입력</span>';
+        document.getElementById('pvPurpose').innerHTML = valOrDash(f.purpose);
+        document.getElementById('pvCameraEquip').innerHTML = hasCam
+          ? esc((d ? d.model_name + ' 장착 카메라 · ' : '') + f.camera)
+          : (d ? esc(d.model_name + ' 기본 카메라 (확인 필요)') : valOrDash(f.camera));
+        document.getElementById('pvAddress').innerHTML = valOrDash(f.location) + (f.zoneName ? ' <span style="color:#1d4ed8;font-weight:700;">[' + esc(f.zoneName) + ']</span>' : '');
+        document.getElementById('pvCoords').innerHTML = valOrDash(f.coords, '1번 공역 지도에서 장소 검색 시 자동 입력');
+        document.getElementById('pvRadiusAlt').innerHTML = '반경 <b>500m</b> / 고도 <b>' + esc(f.altitude || '150m 이하') + '</b>';
+
+        // 2. 비행장치
+        const emptyBanner = document.getElementById('pvEmptyDroneBanner');
+        const sourceBadge = document.getElementById('pvDroneSourceBadge');
+        if (d) {
+          emptyBanner.style.display = 'none';
+          sourceBadge.textContent = '4번 탭 등록 기체 연동 완료 ✓';
+          sourceBadge.style.background = '#dcfce7';
+          sourceBadge.style.color = '#15803d';
+
+          document.getElementById('pvDroneType').innerHTML = valOrDash(d.drone_type || '무인멀티콥터');
+          document.getElementById('pvReportNum').innerHTML = d.report_number
+            ? esc(d.report_number)
+            : '<span class="muted">미신고 (2kg 미만 비영리 면제)</span>';
+          document.getElementById('pvModelName').innerHTML = '<b>' + esc(d.model_name || '미입력') + '</b>';
+          document.getElementById('pvDronePurpose').innerHTML = radioView(d.purpose || '비영리', ['비영리', '영리']);
+          document.getElementById('pvManufacturer').innerHTML = valOrDash(d.manufacturer);
+          document.getElementById('pvOpType').innerHTML = radioView(d.operation_type || '비연구용', ['비연구용', '연구용']);
+          document.getElementById('pvSpecs').innerHTML = valOrDash(d.specifications, '미입력 (예: 148x94x64mm)');
+          document.getElementById('pvWeight').innerHTML = '<b>' + esc(d.takeoff_weight || f.weight || '249g') + '</b>';
+          document.getElementById('pvOwner').innerHTML = valOrDash(d.owner_name || DATA.user.name);
+          document.getElementById('pvOwnerPhone').innerHTML = valOrDash(d.phone_number || DATA.user.phone);
+          document.getElementById('pvSafetyCert').innerHTML = d.safety_cert_number
+            ? esc(d.safety_cert_number) + ' / 유효만료: ' + esc(d.cert_expiry_date || '미입력')
+            : '<span class="muted">해당 없음 (최대이륙중량 25kg 이하 면제)</span>';
+          document.getElementById('pvInsurance').innerHTML = radioView(d.insurance_status || '미가입', ['미가입', '가입']);
+          document.getElementById('pvDesc').innerHTML = valOrDash(d.description, '-');
+          document.getElementById('pvSerial').innerHTML = valOrDash(d.serial_number, '미입력 (4번 탭에서 시리얼번호 입력)');
+        } else {
+          emptyBanner.style.display = 'block';
+          sourceBadge.textContent = '등록 기체 없음 (채팅 값 표시)';
+          sourceBadge.style.background = '#fef3c7';
+          sourceBadge.style.color = '#92400e';
+
+          document.getElementById('pvDroneType').innerHTML = '<span class="muted">무인멀티콥터 (예상)</span>';
+          document.getElementById('pvReportNum').innerHTML = '<span class="muted">미입력</span>';
+          document.getElementById('pvModelName').innerHTML = valOrDash(f.weight, '미등록 (4번 탭에서 등록)');
+          document.getElementById('pvDronePurpose').innerHTML = radioView('비영리', ['비영리', '영리']);
+          document.getElementById('pvManufacturer').innerHTML = '<span class="muted">미입력</span>';
+          document.getElementById('pvOpType').innerHTML = radioView('비연구용', ['비연구용', '연구용']);
+          document.getElementById('pvSpecs').innerHTML = '<span class="muted">미입력</span>';
+          document.getElementById('pvWeight').innerHTML = valOrDash(f.weight);
+          document.getElementById('pvOwner').innerHTML = valOrDash(DATA.user.name);
+          document.getElementById('pvOwnerPhone').innerHTML = valOrDash(DATA.user.phone);
+          document.getElementById('pvSafetyCert').innerHTML = '<span class="muted">미입력</span>';
+          document.getElementById('pvInsurance').innerHTML = radioView('미가입', ['미가입', '가입']);
+          document.getElementById('pvDesc').innerHTML = '<span class="muted">-</span>';
+          document.getElementById('pvSerial').innerHTML = '<span class="muted">미입력</span>';
+        }
+
+        // 등록 기체 목록 테이블
+        const totalEl = document.getElementById('pvDroneTotalCount');
+        const tbody = document.getElementById('pvDroneListBody');
+        totalEl.textContent = String((DATA.drones || []).length);
+        if (!DATA.drones || DATA.drones.length === 0) {
+          tbody.innerHTML = '<tr><td colspan="6" style="color:#94a3b8; padding:16px;">등록된 드론 기체가 없습니다. (4번 탭에서 기체를 등록해 주세요)</td></tr>';
+        } else {
+          tbody.innerHTML = DATA.drones.map((item, idx) => {
+            const isAct = d && item.drone_id === d.drone_id;
+            return '<tr class="' + (isAct ? 'active-row' : '') + '" data-did="' + item.drone_id + '">' +
+              '<td>' + (idx + 1) + '</td>' +
+              '<td>' + esc(item.drone_type || '무인멀티콥터') + '</td>' +
+              '<td>' + esc(item.report_number || '미신고') + '</td>' +
+              '<td>' + esc(item.model_name) + (isAct ? ' ✓' : '') + '</td>' +
+              '<td>' + esc(item.manufacturer || '-') + '</td>' +
+              '<td>' + esc(item.takeoff_weight || '249g') + '</td>' +
+            '</tr>';
+          }).join('');
+          tbody.querySelectorAll('tr[data-did]').forEach(tr => {
+            tr.addEventListener('click', () => {
+              currentDroneId = parseInt(tr.dataset.did, 10);
+              const sel = document.getElementById('previewDroneSelect');
+              if (sel) sel.value = String(currentDroneId);
+              renderAll();
+            });
+          });
+        }
+
+        // 3. 조종자 기본값 자동 채움 (이미 사용자가 직접 타이핑한 값은 덮어쓰지 않음)
+        const nameInput = document.getElementById('pvPilotName');
+        const phoneInput = document.getElementById('pvPilotPhone');
+        if (nameInput && !nameInput.dataset.touched) {
+          nameInput.value = (d && d.owner_name) || DATA.user.name || '';
+        }
+        if (phoneInput && !phoneInput.dataset.touched) {
+          phoneInput.value = (d && d.phone_number) || DATA.user.phone || '';
+        }
+      }
+
+      // 드롭다운 초기화
+      const selEl = document.getElementById('previewDroneSelect');
+      if (!DATA.drones || DATA.drones.length === 0) {
+        selEl.innerHTML = '<option value="">등록된 드론 없음</option>';
+        selEl.disabled = true;
+      } else {
+        selEl.innerHTML = DATA.drones.map(d =>
+          '<option value="' + d.drone_id + '"' + (d.drone_id === currentDroneId ? ' selected' : '') + '>' +
+          esc('[' + (d.drone_type || '무인멀티콥터') + '] ' + d.model_name + ' (' + (d.takeoff_weight || '249g') + ')') +
+          '</option>'
+        ).join('');
+        selEl.addEventListener('change', (e) => {
+          currentDroneId = parseInt(e.target.value, 10);
+          renderAll();
+        });
+      }
+
+      ['pvPilotName', 'pvPilotPhone'].forEach(id => {
+        const el = document.getElementById(id);
+        if (el) el.addEventListener('input', () => { el.dataset.touched = '1'; });
+      });
+
+      document.getElementById('btnCopyAll').addEventListener('click', async () => {
+        const f = DATA.flight || {};
+        const d = getCurrentDrone();
+        const text = [
+          '[초경량비행장치 비행 승인 신청서 - 스카이 커맨드]',
+          '1. 비행계획',
+          '- 비행기간: ' + (f.date || '미입력') + (f.time ? ' (' + f.time + ')' : ''),
+          '- 비행목적: ' + (f.purpose || '미입력') + ' / 비행방식: 시계비행',
+          '- 촬영장비: ' + (f.camera || '미입력'),
+          '- 비행구역 주소: ' + (f.location || '미입력'),
+          '- 비행구역 좌표: ' + (f.coords || '미입력'),
+          '- 반경 / 고도: 반경 500m / ' + (f.altitude || '150m 이하'),
+          '',
+          '2. 비행장치 (4번 탭 등록 기체)',
+          d ? [
+            '- 종류: ' + (d.drone_type || '무인멀티콥터'),
+            '- 신고번호: ' + (d.report_number || '미신고(2kg 미만)'),
+            '- 모델명: ' + (d.model_name || '미입력'),
+            '- 용도: ' + (d.purpose || '비영리') + ' / 운용유형: ' + (d.operation_type || '비연구용'),
+            '- 제작자: ' + (d.manufacturer || '미입력'),
+            '- 규격: ' + (d.specifications || '미입력') + ' / 자체중량: ' + (d.takeoff_weight || '249g'),
+            '- 소유자: ' + (d.owner_name || '미입력') + ' / 전화번호: ' + (d.phone_number || '미입력'),
+            '- 안전성인증서: ' + (d.safety_cert_number || '해당 없음') + (d.cert_expiry_date ? ' (~' + d.cert_expiry_date + ')' : ''),
+            '- 보험가입유무: ' + (d.insurance_status || '미가입'),
+            '- 제작번호(S/N): ' + (d.serial_number || '미입력'),
+            '- 상세설명: ' + (d.description || '-')
+          ].join('\\n') : '- 등록 기체 없음 (채팅 중량: ' + (f.weight || '미입력') + ')',
+          '',
+          '3. 조종자',
+          '- 성명: ' + (document.getElementById('pvPilotName').value || '미입력'),
+          '- 생년월일: ' + (document.getElementById('pvPilotBirth').value || '미입력'),
+          '- 소속/직책: ' + (document.getElementById('pvPilotOrg').value || '-') + ' / ' + (document.getElementById('pvPilotRole').value || '-'),
+          '- 전화번호: ' + (document.getElementById('pvPilotPhone').value || '미입력'),
+          '- 주소: ' + (document.getElementById('pvPilotAddr').value || '미입력'),
+          '- 자격번호/비행경력: ' + (document.getElementById('pvPilotLicense').value || '미입력')
+        ].join('\\n');
+
+        try {
+          await navigator.clipboard.writeText(text);
+          const t = document.getElementById('copyToast');
+          t.style.display = 'block';
+          setTimeout(() => { t.style.display = 'none'; }, 2400);
+        } catch (err) {
+          alert('복사에 실패했습니다. 직접 드래그하여 복사해 주세요.');
+        }
+      });
+
+      renderAll();
+    <\/script>
   </body>
   </html>
   `;
-  const blob = new Blob([docHtml], { type: 'text/html;charset=utf-8' });
-  const url = URL.createObjectURL(blob);
-  window.open(url, '_blank');
+
+  previewWin.document.open();
+  previewWin.document.write(docHtml);
+  previewWin.document.close();
 }
 
 /* -------------------------------------------------------------
@@ -3606,6 +4198,12 @@ function initMap() {
 let currentCenterDot = null;
 
 function updateMapLocation(name, lat, lon, zoneName, zoneColor, roadAddress = '') {
+  lastFlightCoords = {
+    lat,
+    lon,
+    address: roadAddress || name,
+    zoneName: zoneName || ''
+  };
   // 검색 시 위치와 반경 500m 원이 즉시 보이도록 자체 진단 맵 모드로 자동 전환
   if (currentMapMode !== 'leaflet') {
     switchMapMode('leaflet');
@@ -6110,8 +6708,9 @@ function updateSummaryCard() {
     </div>
   `).join('');
 
-  $('makeDocBtn').disabled = done === 0;
-  $('downloadDocBtn').disabled = done === 0;
+  const hasDrone = Array.isArray(userDronesCache) && userDronesCache.length > 0;
+  $('makeDocBtn').disabled = done === 0 && !hasDrone;
+  $('downloadDocBtn').disabled = done === 0 && !hasDrone;
 }
 
 function resetFlightPlan() {
@@ -6232,27 +6831,24 @@ $('clearHistoryBtn').addEventListener('click', () => {
 /* -------------------------------------------------------------
  * 8. Download Document Text File
  * ------------------------------------------------------------- */
-$('downloadDocBtn').addEventListener('click', () => {
-  const content = `[초경량비행장치 비행 승인 신청서 초안 - 스카이 커맨드]
-발행일자: ${new Date().toLocaleDateString('ko-KR')}
-비행장소: ${flightData.location || '미입력'}
-비행일자: ${flightData.date || '미입력'} (${flightData.time || '미입력'})
-비행목적: ${flightData.purpose || '미입력'}
-예정고도: ${flightData.altitude || '미입력'}
-기체중량: ${flightData.weight || '249g'}
-카메라: ${flightData.camera || '있음'}
-안전수칙: 시계비행 준수 및 150m 고도제한 준수`;
+$('downloadDocBtn').addEventListener('click', async () => {
+  await ensureUserDronesLoaded();
+  const activeDrone = getActiveApprovalDrone();
+  const content = buildApplicationPlainText(activeDrone);
 
   const blob = new Blob([content], { type: 'text/plain;charset=utf-8' });
   const a = document.createElement('a');
   a.href = URL.createObjectURL(blob);
-  a.download = `비행승인신청서_${flightData.location || '초안'}.txt`;
+  const droneTag = activeDrone && activeDrone.model_name ? `_${activeDrone.model_name}` : '';
+  a.download = `비행승인신청서_${flightData.location || '초안'}${droneTag}.txt`;
   a.click();
-  toast('신청서 텍스트 파일이 다운로드되었습니다.');
+  toast('비행계획 + 등록 기체 정보가 포함된 신청서 텍스트 파일이 다운로드되었습니다.');
 });
 
 // Chrome Extension Trigger
-$('autoFillExtBtn').addEventListener('click', () => {
+$('autoFillExtBtn').addEventListener('click', async () => {
+  await ensureUserDronesLoaded();
+  const activeDrone = getActiveApprovalDrone();
   window.postMessage({
     type: 'SKY_COMMAND_FLIGHT_APPROVAL',
     payload: {
@@ -6264,10 +6860,33 @@ $('autoFillExtBtn').addEventListener('click', () => {
       },
       purpose: flightData.purpose,
       flightMethod: '시계비행',
-      area: { address: flightData.location, altitude: flightData.altitude ? parseInt(flightData.altitude, 10) : null, radius: 500 }
+      area: {
+        address: flightData.location || (lastFlightCoords && lastFlightCoords.address) || '',
+        lat: lastFlightCoords ? lastFlightCoords.lat : null,
+        lon: lastFlightCoords ? lastFlightCoords.lon : null,
+        altitude: flightData.altitude ? parseInt(flightData.altitude, 10) : null,
+        radius: 500
+      },
+      drone: activeDrone ? {
+        drone_type: activeDrone.drone_type || '무인멀티콥터',
+        report_number: activeDrone.report_number || '',
+        model_name: activeDrone.model_name || '',
+        purpose: activeDrone.purpose || '비영리',
+        manufacturer: activeDrone.manufacturer || '',
+        operation_type: activeDrone.operation_type || '비연구용',
+        specifications: activeDrone.specifications || '',
+        takeoff_weight: activeDrone.takeoff_weight || '249g',
+        owner_name: activeDrone.owner_name || '',
+        phone_number: activeDrone.phone_number || '',
+        safety_cert_number: activeDrone.safety_cert_number || '',
+        cert_expiry_date: activeDrone.cert_expiry_date || '',
+        insurance_status: activeDrone.insurance_status || '미가입',
+        description: activeDrone.description || '',
+        serial_number: activeDrone.serial_number || ''
+      } : null
     }
   }, '*');
-  toast('Chrome Extension으로 비행 신청 데이터가 전송되었습니다.');
+  toast('Chrome Extension으로 비행 계획 및 등록 드론 기체 데이터가 전송되었습니다.');
 });
 
 /* -------------------------------------------------------------
