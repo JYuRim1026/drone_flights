@@ -761,6 +761,21 @@ body{margin:0;background:#080d16;color:#fff;font-family:system-ui,-apple-system,
     </div>
   </div>
 
+  <!-- AI 3단계 능동 촬영 구도 전개 HUD (녹화 시작 후 초록/주황 실시간 추종 가이드) -->
+  <div id="guidedMotionHud" style="display:block; background:#0b1526; border:1px solid #1e3a5f; border-radius:12px; padding:10px 12px; margin-top:10px; color:#f8fafc; box-shadow:0 4px 12px rgba(0,0,0,0.35);">
+    <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:6px; flex-wrap:wrap;">
+      <span id="gmStepBadge" style="font-size:11px; font-weight:800; padding:3px 9px; border-radius:999px; background:#1e3a8a; color:#bfdbfe;">🎬 STEP 1/3 · 스타트 구도 대기</span>
+      <span id="gmProgressPct" style="font-size:11px; font-weight:800; color:#38bdf8;">0%</span>
+    </div>
+    <div style="width:100%; height:6px; background:#1e293b; border-radius:999px; overflow:hidden; margin-bottom:7px;">
+      <div id="gmProgressBar" style="width:0%; height:100%; background:linear-gradient(90deg, #10b981, #38bdf8); transition:width 0.12s linear;"></div>
+    </div>
+    <div id="gmInstructionText" style="font-size:12px; font-weight:600; color:#e2e8f0; line-height:1.45; margin-bottom:8px;">
+      먼저 초록색 스타트 구도에 맞춘 뒤 [● 촬영 시작]을 누르면 AI가 분석한 구도 방향을 단계별로 안내합니다.
+    </div>
+    <div id="gmStepPills" style="display:flex; gap:6px; flex-wrap:wrap;"></div>
+  </div>
+
   <!-- 보정된 프레임 영역만 크롭하여 녹화/캡처하기 위한 히든 캔버스 -->
   <canvas id="cropCanvas" width="720" height="720" hidden></canvas>
 
@@ -1480,12 +1495,14 @@ async function requestAiSceneAnalysis(manual = false) {
     const res = await apiRes.json();
     latestAnalysisResult = res;
 
-    // 1. 목표 위치 타겟 레티클 이동
-    if (res.target_position && targetReticle) {
-      const targetLeftPct = ((res.target_position.target_x || 0.0) + 1.0) / 2.0 * 100;
-      const targetTopPct = ((res.target_position.target_y || 0.0) + 1.0) / 2.0 * 100;
-      targetReticle.style.left = `${Math.max(10, Math.min(90, targetLeftPct))}%`;
-      targetReticle.style.top = `${Math.max(10, Math.min(90, targetTopPct))}%`;
+    // 1. 목표 위치 타겟 레티클 이동 (녹화 중에는 10fps 능동 구도 전개 엔진이 레티클을 부드럽게 제어)
+    if (!isRecording && res.target_position && targetReticle) {
+      const clampedTx = Math.max(-0.35, Math.min(0.35, Number(res.target_position.target_x || 0.0)));
+      const clampedTy = Math.max(-0.35, Math.min(0.35, Number(res.target_position.target_y || 0.0)));
+      const targetLeftPct = (clampedTx + 1.0) / 2.0 * 100;
+      const targetTopPct = (clampedTy + 1.0) / 2.0 * 100;
+      targetReticle.style.left = `${Math.max(15, Math.min(85, targetLeftPct))}%`;
+      targetReticle.style.top = `${Math.max(15, Math.min(85, targetTopPct))}%`;
       if (reticleBadge) {
         reticleBadge.textContent = (res.recommended_composition || '목표 구도').split(' ')[0];
       }
@@ -1533,7 +1550,290 @@ async function requestAiSceneAnalysis(manual = false) {
 let lockedTargetHeading = null;
 let lockedTargetPitch = null;
 
+// ==========================================
+// 7-1. AI 3단계 능동 촬영 구도 전개 엔진 (스타트 녹색 안착 -> 촬영 시작 -> 단계별 구도 추종)
+// ==========================================
+let activeGuidedMotionSteps = [];
+let guidedMotionTimerId = null;
+let recBaseHeading = null;
+let recBasePitch = null;
+let recStartTimeMs = 0;
+let activeGuidedStepInfo = null;
+let guidedMotionCompleted = false;
+
+function buildDefaultGuidedSteps(techOrPurpose, baseTx = 0.0, baseTy = 0.0) {
+  const raw = String(techOrPurpose || currentPurpose || 'FORWARD').toUpperCase();
+  const tx = Math.max(-0.30, Math.min(0.30, Number(baseTx) || 0.0));
+  const ty = Math.max(-0.30, Math.min(0.30, Number(baseTy) || 0.0));
+
+  if (raw.includes('LATERAL') || raw.includes('THIRDS') || raw.includes('LINE')) {
+    return [
+      { step: 1, phase: '스타트 구도 안착', duration_sec: 2, target_yaw_offset_deg: 0, target_pitch_offset_deg: 0, target_x: Number(Math.max(-0.22, Math.min(0.22, tx)).toFixed(2)), target_y: Number(ty.toFixed(2)), instruction: '현재 스타트 구도에 맞추고 2초간 수평을 유지하세요.' },
+      { step: 2, phase: '측면 구도 전개', duration_sec: 5, target_yaw_offset_deg: 14, target_pitch_offset_deg: 0, target_x: 0.28, target_y: Number(ty.toFixed(2)), instruction: '사진 시야 범위 안에서 오른쪽(+14°)으로 천천히 패닝하며 삼분할 여백을 전개하세요.' },
+      { step: 3, phase: '마무리 구도 안착', duration_sec: 3, target_yaw_offset_deg: 18, target_pitch_offset_deg: 0, target_x: 0.30, target_y: Number(ty.toFixed(2)), instruction: '최종 삼분할 균형점에서 3초간 안정적으로 마무리 촬영하세요.' }
+    ];
+  }
+  if (raw.includes('DIAGONAL') || raw.includes('REVEAL')) {
+    return [
+      { step: 1, phase: '전경 스타트 안착', duration_sec: 2, target_yaw_offset_deg: 0, target_pitch_offset_deg: 0, target_x: -0.18, target_y: 0.10, instruction: '전경 요소를 좌측 하단에 두고 2초간 스타트 수평을 맞추세요.' },
+      { step: 2, phase: '대각선 리빌 전개', duration_sec: 5, target_yaw_offset_deg: 15, target_pitch_offset_deg: 5, target_x: 0.18, target_y: -0.08, instruction: '오른쪽 위 대각선(+15°, 틸트업 +5°)으로 천천히 전개하며 주 피사체를 드러내세요.' },
+      { step: 3, phase: '리빌 피니시 안착', duration_sec: 3, target_yaw_offset_deg: 20, target_pitch_offset_deg: 6, target_x: 0.25, target_y: -0.10, instruction: '드러난 주 피사체와 배경의 대각선 구도를 3초간 유지하며 마무리하세요.' }
+    ];
+  }
+  if (raw.includes('PANORAMA') || raw.includes('LANDSCAPE') || raw.includes('SYMMETRY')) {
+    return [
+      { step: 1, phase: '좌측 풍경 시작', duration_sec: 2, target_yaw_offset_deg: 0, target_pitch_offset_deg: 0, target_x: -0.20, target_y: Number(ty.toFixed(2)), instruction: '풍경의 좌측 기준점에 수평선을 반듯하게 맞추고 2초간 고정하세요.' },
+      { step: 2, phase: '수평 파노라마 전개', duration_sec: 6, target_yaw_offset_deg: 18, target_pitch_offset_deg: 0, target_x: 0.15, target_y: Number(ty.toFixed(2)), instruction: '수평을 유지한 채 오른쪽(+18°)으로 천천히 패닝하며 넓은 풍경을 연결하세요.' },
+      { step: 3, phase: '풍경 마무리 안착', duration_sec: 3, target_yaw_offset_deg: 22, target_pitch_offset_deg: 0, target_x: 0.25, target_y: Number(ty.toFixed(2)), instruction: '우측 여백 균형 지점에서 3초간 정지하여 풍경 샷을 완성하세요.' }
+    ];
+  }
+  if (raw.includes('ORBIT') || raw.includes('SPIRAL')) {
+    return [
+      { step: 1, phase: '피사체 중앙 고정', duration_sec: 2, target_yaw_offset_deg: 0, target_pitch_offset_deg: 0, target_x: 0.0, target_y: 0.0, instruction: '주 피사체를 화면 정중앙에 맞추고 2초간 수평을 고정하세요.' },
+      { step: 2, phase: '완만한 호 선회', duration_sec: 5, target_yaw_offset_deg: -15, target_pitch_offset_deg: 0, target_x: 0.0, target_y: 0.0, instruction: '피사체를 중앙에 유지하며 왼쪽(-15°)으로 천천히 선회해 입체감을 담으세요.' },
+      { step: 3, phase: '선회 마무리 안착', duration_sec: 3, target_yaw_offset_deg: -20, target_pitch_offset_deg: 0, target_x: 0.0, target_y: 0.0, instruction: '피사체 중앙 균형을 유지하며 3초간 안정적으로 마무리 촬영하세요.' }
+    ];
+  }
+  // FORWARD / DRONIE / DEFAULT
+  return [
+    { step: 1, phase: '스타트 구도 안착', duration_sec: 2, target_yaw_offset_deg: 0, target_pitch_offset_deg: 0, target_x: Number(tx.toFixed(2)), target_y: Number(ty.toFixed(2)), instruction: '피사체를 프레임 중심에 맞추고 2초간 수평을 유지하세요.' },
+    { step: 2, phase: '직선 접근 & 틸트 전개', duration_sec: 5, target_yaw_offset_deg: 0, target_pitch_offset_deg: 5, target_x: Number(tx.toFixed(2)), target_y: Number(Math.max(-0.25, ty - 0.08).toFixed(2)), instruction: '좌우 방향을 흔들리지 않게 유지하며 천천히 전진하고 살짝 틸트업(+5°)하세요.' },
+    { step: 3, phase: '피사체 클로즈업 안착', duration_sec: 3, target_yaw_offset_deg: 0, target_pitch_offset_deg: 7, target_x: Number(tx.toFixed(2)), target_y: Number(Math.max(-0.25, ty - 0.10).toFixed(2)), instruction: '최종 목표 구도를 3초간 흔들림 없이 유지하며 촬영을 마무리하세요.' }
+  ];
+}
+
+function setActiveGuidedMotionSteps(steps, fallbackTech = null) {
+  if (Array.isArray(steps) && steps.length >= 2) {
+    activeGuidedMotionSteps = steps.slice(0, 4).map((st, idx) => ({
+      step: idx + 1,
+      phase: String(st.phase || `${idx + 1}단계 구도 전개`),
+      duration_sec: Math.max(2, Math.min(8, Number(st.duration_sec) || (idx === 0 ? 2 : 4))),
+      target_yaw_offset_deg: idx === 0 ? 0 : Math.max(-25, Math.min(25, Number(st.target_yaw_offset_deg) || 0)),
+      target_pitch_offset_deg: idx === 0 ? 0 : Math.max(-10, Math.min(10, Number(st.target_pitch_offset_deg) || 0)),
+      target_x: Math.max(-0.35, Math.min(0.35, Number(st.target_x) || 0)),
+      target_y: Math.max(-0.35, Math.min(0.35, Number(st.target_y) || 0)),
+      instruction: String(st.instruction || '녹색 가이드를 따라 부드럽게 카메라를 이동하세요.')
+    }));
+  } else if (activeGuidedMotionSteps.length === 0 || fallbackTech) {
+    activeGuidedMotionSteps = buildDefaultGuidedSteps(fallbackTech || currentPurpose);
+  }
+  renderGuidedMotionHud();
+}
+
+function renderGuidedMotionHud() {
+  const hud = document.getElementById('guidedMotionHud');
+  const badgeEl = document.getElementById('gmStepBadge');
+  const pctEl = document.getElementById('gmProgressPct');
+  const barEl = document.getElementById('gmProgressBar');
+  const instrEl = document.getElementById('gmInstructionText');
+  const pillsEl = document.getElementById('gmStepPills');
+  if (!hud) return;
+
+  const steps = activeGuidedMotionSteps.length >= 2 ? activeGuidedMotionSteps : buildDefaultGuidedSteps(currentPurpose);
+  const totalSteps = steps.length;
+
+  if (isRecording && activeGuidedStepInfo) {
+    const info = activeGuidedStepInfo;
+    if (badgeEl) {
+      if (info.isComplete) {
+        badgeEl.textContent = `🎉 AI 구도 전개 완료 (${totalSteps}/${totalSteps})`;
+        badgeEl.style.background = '#059669';
+        badgeEl.style.color = '#ffffff';
+      } else {
+        badgeEl.textContent = `🎬 STEP ${info.stepNum}/${totalSteps} · ${info.phase}`;
+        badgeEl.style.background = isCompositionReady ? '#059669' : '#d97706';
+        badgeEl.style.color = '#ffffff';
+      }
+    }
+    if (pctEl) pctEl.textContent = `${info.pct}%`;
+    if (barEl) {
+      barEl.style.width = `${info.pct}%`;
+      barEl.style.background = isCompositionReady
+        ? 'linear-gradient(90deg, #10b981, #34d399)'
+        : 'linear-gradient(90deg, #f59e0b, #fb923c)';
+    }
+    if (instrEl) {
+      if (info.isComplete) {
+        instrEl.textContent = '🎉 AI가 설계한 3단계 구도 촬영이 완료되었습니다! [■ 촬영 종료]를 눌러 영상을 저장하세요.';
+      } else {
+        const yawStr = Math.abs(info.targetYaw) >= 1 ? (info.targetYaw > 0 ? `우측 +${info.targetYaw.toFixed(0)}°` : `좌측 ${info.targetYaw.toFixed(0)}°`) : '정면 유지';
+        const pitchStr = Math.abs(info.targetPitch) >= 1 ? (info.targetPitch > 0 ? ` · 틸트업 +${info.targetPitch.toFixed(0)}°` : ` · 틸트다운 ${info.targetPitch.toFixed(0)}°`) : '';
+        instrEl.textContent = `${info.instruction} (목표: ${yawStr}${pitchStr})`;
+      }
+    }
+    if (pillsEl) {
+      pillsEl.innerHTML = steps.map((st, idx) => {
+        const sNum = idx + 1;
+        const done = info.isComplete || sNum < info.stepNum;
+        const active = !info.isComplete && sNum === info.stepNum;
+        const bg = done ? '#064e3b' : (active ? (isCompositionReady ? '#047857' : '#b45309') : '#1e293b');
+        const col = done ? '#6ee7b7' : (active ? '#ffffff' : '#94a3b8');
+        const border = active ? '1px solid #38bdf8' : '1px solid #334155';
+        return `<span style="font-size:10.5px; font-weight:700; padding:3px 8px; border-radius:6px; background:${bg}; color:${col}; border:${border};">${done ? '✓ ' : ''}${sNum}. ${st.phase}</span>`;
+      }).join('');
+    }
+    return;
+  }
+
+  // 녹화 전 대기 상태
+  if (badgeEl) {
+    if (isCompositionReady) {
+      badgeEl.textContent = `✓ 스타트 구도 안착 · [● 촬영 시작] 대기`;
+      badgeEl.style.background = '#059669';
+      badgeEl.style.color = '#ffffff';
+    } else {
+      badgeEl.textContent = `🎬 AI 3단계 촬영 플랜 준비 완료 (${totalSteps}단계)`;
+      badgeEl.style.background = '#1e3a8a';
+      badgeEl.style.color = '#bfdbfe';
+    }
+  }
+  if (pctEl) pctEl.textContent = guidedMotionCompleted ? '100%' : '대기';
+  if (barEl) {
+    barEl.style.width = guidedMotionCompleted ? '100%' : '0%';
+    barEl.style.background = 'linear-gradient(90deg, #10b981, #38bdf8)';
+  }
+  if (instrEl) {
+    if (isCompositionReady) {
+      instrEl.textContent = '✓ 초록색 스타트 구도에 안착했습니다! 지금 [● 촬영 시작]을 누르면 AI가 다음 단계 구도 방향으로 실시간 안내합니다.';
+    } else {
+      instrEl.textContent = '초록색 스타트 구도에 맞춘 뒤 [● 촬영 시작]을 누르면 아래 3단계 구도 궤적을 따라 녹색/주황색 실시간 안내가 시작됩니다.';
+    }
+  }
+  if (pillsEl) {
+    pillsEl.innerHTML = steps.map((st, idx) => {
+      const yaw = Number(st.target_yaw_offset_deg || 0);
+      const pitch = Number(st.target_pitch_offset_deg || 0);
+      const tag = (yaw === 0 && pitch === 0) ? '스타트' : `${yaw > 0 ? '→+' + yaw + '°' : (yaw < 0 ? '←' + yaw + '°' : '')}${pitch > 0 ? ' ↑+' + pitch + '°' : (pitch < 0 ? ' ↓' + pitch + '°' : '')}`;
+      return `<span style="font-size:10.5px; font-weight:700; padding:3px 8px; border-radius:6px; background:#1e293b; color:#cbd5e1; border:1px solid #334155;">${idx + 1}. ${st.phase} (${tag.trim() || '유지'})</span>`;
+    }).join('');
+  }
+}
+
+function startGuidedShootingMotion() {
+  stopGuidedShootingMotion(false);
+  if (activeGuidedMotionSteps.length < 2) {
+    const recTech = latestAnalysisResult?.recommended_technique || currentPurpose || 'FORWARD';
+    const baseTx = latestAnalysisResult?.target_position?.target_x || 0;
+    const baseTy = latestAnalysisResult?.target_position?.target_y || 0;
+    activeGuidedMotionSteps = buildDefaultGuidedSteps(recTech, baseTx, baseTy);
+  }
+  recBaseHeading = getActiveHeading();
+  recBasePitch = (cameraOrientation.pitch !== null && cameraOrientation.pitch !== undefined) ? cameraOrientation.pitch : null;
+  recStartTimeMs = Date.now();
+  guidedMotionCompleted = false;
+
+  tickGuidedShootingMotion();
+  guidedMotionTimerId = setInterval(tickGuidedShootingMotion, 100);
+}
+
+function tickGuidedShootingMotion() {
+  if (!isRecording || activeGuidedMotionSteps.length === 0) return;
+
+  const steps = activeGuidedMotionSteps;
+  const elapsedSec = (Date.now() - recStartTimeMs) / 1000.0;
+  const totalDuration = steps.reduce((acc, st) => acc + Math.max(2, Number(st.duration_sec) || 3), 0);
+  const pct = Math.min(100, Math.round((elapsedSec / Math.max(1, totalDuration)) * 100));
+
+  let accum = 0;
+  let activeIdx = steps.length - 1;
+  let stepProgress = 1.0;
+  for (let i = 0; i < steps.length; i++) {
+    const dur = Math.max(2, Number(steps[i].duration_sec) || 3);
+    if (elapsedSec < accum + dur) {
+      activeIdx = i;
+      stepProgress = Math.max(0, Math.min(1, (elapsedSec - accum) / dur));
+      break;
+    }
+    accum += dur;
+  }
+
+  const isComplete = elapsedSec >= totalDuration;
+  if (isComplete) guidedMotionCompleted = true;
+
+  // 부드러운 S-curve 보간 (이전 단계 목표값 -> 현재 단계 목표값)
+  const smoothT = 0.5 - 0.5 * Math.cos(Math.PI * stepProgress);
+  const prevStep = activeIdx > 0 ? steps[activeIdx - 1] : steps[0];
+  const curStep = steps[activeIdx];
+
+  const curYaw = activeIdx === 0
+    ? Number(curStep.target_yaw_offset_deg || 0)
+    : Number(prevStep.target_yaw_offset_deg || 0) + (Number(curStep.target_yaw_offset_deg || 0) - Number(prevStep.target_yaw_offset_deg || 0)) * smoothT;
+  const curPitch = activeIdx === 0
+    ? Number(curStep.target_pitch_offset_deg || 0)
+    : Number(prevStep.target_pitch_offset_deg || 0) + (Number(curStep.target_pitch_offset_deg || 0) - Number(prevStep.target_pitch_offset_deg || 0)) * smoothT;
+  const curTx = activeIdx === 0
+    ? Number(curStep.target_x || 0)
+    : Number(prevStep.target_x || 0) + (Number(curStep.target_x || 0) - Number(prevStep.target_x || 0)) * smoothT;
+  const curTy = activeIdx === 0
+    ? Number(curStep.target_y || 0)
+    : Number(prevStep.target_y || 0) + (Number(curStep.target_y || 0) - Number(prevStep.target_y || 0)) * smoothT;
+
+  // 1) 타깃 레티클 부드럽게 이동 (업로드 사진 안전 시야 내부)
+  if (targetReticle) {
+    const clampedTx = Math.max(-0.35, Math.min(0.35, curTx));
+    const clampedTy = Math.max(-0.35, Math.min(0.35, curTy));
+    const leftPct = ((clampedTx + 1.0) / 2.0) * 100;
+    const topPct = ((clampedTy + 1.0) / 2.0) * 100;
+    targetReticle.style.left = `${Math.max(15, Math.min(85, leftPct))}%`;
+    targetReticle.style.top = `${Math.max(15, Math.min(85, topPct))}%`;
+    if (reticleBadge) {
+      reticleBadge.textContent = isComplete ? '완료 ✓' : `STEP ${curStep.step}`;
+    }
+  }
+
+  // 2) 움직이는 목표 방향/틸트 각도 실시간 갱신
+  if (recBaseHeading !== null) {
+    lockedTargetHeading = ((recBaseHeading + curYaw) % 360 + 360) % 360;
+  }
+  if (recBasePitch !== null) {
+    lockedTargetPitch = recBasePitch + curPitch;
+  }
+
+  activeGuidedStepInfo = {
+    stepNum: activeIdx + 1,
+    totalSteps: steps.length,
+    phase: curStep.phase,
+    instruction: curStep.instruction,
+    curYaw,
+    curPitch,
+    targetYaw: Number(curStep.target_yaw_offset_deg || 0),
+    targetPitch: Number(curStep.target_pitch_offset_deg || 0),
+    pct,
+    isComplete
+  };
+
+  evaluateRealtimeOrientation();
+  renderGuidedMotionHud();
+}
+
+function stopGuidedShootingMotion(resetHud = true) {
+  if (guidedMotionTimerId) {
+    clearInterval(guidedMotionTimerId);
+    guidedMotionTimerId = null;
+  }
+  activeGuidedStepInfo = null;
+  recBaseHeading = null;
+  recBasePitch = null;
+  if (resetHud) {
+    lockedTargetHeading = null;
+    lockedTargetPitch = null;
+    renderGuidedMotionHud();
+  }
+}
+
+// 초기 HUD 렌더링
+renderGuidedMotionHud();
+
 function applyAiAnalysisToUI(analysis) {
+  // 사전 분석(LocationAsset)에 저장된 3단계 구도 전개 동선이 있으면 녹화 전에 자동 로드
+  if (!isRecording) {
+    const serverSteps = analysis.context_info?.location_asset_info?.guided_motion_steps;
+    if (Array.isArray(serverSteps) && serverSteps.length >= 2) {
+      setActiveGuidedMotionSteps(serverSteps);
+    } else if (activeGuidedMotionSteps.length === 0) {
+      setActiveGuidedMotionSteps(null, analysis.recommended_technique || currentPurpose);
+    }
+  }
   // Phase 10: 보행 이동 안내 (Walking Movement Guide) 독립 갱신 (GPS 기반 거리/방위각)
   if (analysis.walking_guide) {
     const wg = analysis.walking_guide;
@@ -1611,43 +1911,41 @@ function applyAiAnalysisToUI(analysis) {
     }
   }
 
-  // Phase 10: 카메라 촬영 방향 안내 (Shooting Direction Guide: 팬/틸트 조준)
-  const dir = analysis.guide_direction;
-  updateCameraAimUI(dir, analysis.guide_message);
+  // Phase 10: 카메라 촬영 방향 안내 (녹화 중에는 10fps 능동 구도 전개 엔진이 화면/배지/화살표를 전담 제어)
+  if (!isRecording) {
+    const dir = analysis.guide_direction;
+    updateCameraAimUI(dir, analysis.guide_message);
 
-  // 초록색 프레임 조건: 스타트 지점 구도 및 수평도 일치 시 기준각 락온
-  if (analysis.is_ready) {
-    // 최초 스타트 지점 락온 시 현재 카메라 방향(나침반 또는 자이로 Yaw)/틸트를 기준각으로 1회 고정
-    const curActiveH = getActiveHeading();
-    if (lockedTargetHeading === null && curActiveH !== null) {
-      lockedTargetHeading = curActiveH;
-    }
-    if (lockedTargetPitch === null && cameraOrientation.pitch !== null) {
-      lockedTargetPitch = cameraOrientation.pitch;
-    }
-    isCompositionReady = true;
-    liveFrame.classList.add('ready');
-    if (targetReticle) targetReticle.classList.add('aligned');
-    frameBadge.textContent = `✓ [${analysis.recommended_composition || 'AI 추천 구도'}] 일치 (녹색 유지)`;
-    frameBadge.style.background = '#059669';
-    guideText.textContent = analysis.guide_message || '스타트 지점 추천 구도에 일치했습니다! 녹색을 유지하며 안내 방향으로 이동하세요.';
-    if (!isRecording) {
+    // 초록색 프레임 조건: 스타트 지점 구도 및 수평도 일치 시 기준각 락온
+    if (analysis.is_ready) {
+      // 최초 스타트 지점 락온 시 현재 카메라 방향(나침반 또는 자이로 Yaw)/틸트를 기준각으로 1회 고정
+      const curActiveH = getActiveHeading();
+      if (lockedTargetHeading === null && curActiveH !== null) {
+        lockedTargetHeading = curActiveH;
+      }
+      if (lockedTargetPitch === null && cameraOrientation.pitch !== null) {
+        lockedTargetPitch = cameraOrientation.pitch;
+      }
+      isCompositionReady = true;
+      liveFrame.classList.add('ready');
+      if (targetReticle) targetReticle.classList.add('aligned');
+      frameBadge.textContent = `✓ [${analysis.recommended_composition || 'AI 추천 구도'}] 스타트 안착 (녹색)`;
+      frameBadge.style.background = '#059669';
+      guideText.textContent = '✓ 스타트 구도에 안착했습니다! [● 촬영 시작]을 누르면 AI가 분석한 구도 방향을 따라 실시간으로 안내합니다.';
       recordBtn.disabled = false;
       recordBtn.textContent = '● 촬영 시작';
-    }
-  } else {
-    isCompositionReady = false;
-    liveFrame.classList.remove('ready');
-    if (targetReticle) targetReticle.classList.remove('aligned');
-    const dirKor = {
-      up: '카메라 위쪽 조준 ↑', down: '카메라 아래쪽 조준 ↓', left: '카메라 좌측 조준 ←', right: '카메라 우측 조준 →',
-      level_left: '좌측 수평 조정', level_right: '우측 수평 조정',
-      step_back: '거리 확보(후퇴)', step_forward: '접근'
-    }[dir] || '구도 조정';
-    frameBadge.textContent = `구도 이탈: ${dirKor}`;
-    frameBadge.style.background = '#d97706';
-    guideText.textContent = `${analysis.guide_message} (${analysis.recommendation_reason || '피사체 구도 정렬 요망'})`;
-    if (!isRecording) {
+    } else {
+      isCompositionReady = false;
+      liveFrame.classList.remove('ready');
+      if (targetReticle) targetReticle.classList.remove('aligned');
+      const dirKor = {
+        up: '카메라 위쪽 조준 ↑', down: '카메라 아래쪽 조준 ↓', left: '카메라 좌측 조준 ←', right: '카메라 우측 조준 →',
+        level_left: '좌측 수평 조정', level_right: '우측 수평 조정',
+        step_back: '거리 확보(후퇴)', step_forward: '접근'
+      }[dir] || '구도 조정';
+      frameBadge.textContent = `구도 이탈: ${dirKor}`;
+      frameBadge.style.background = '#d97706';
+      guideText.textContent = `${analysis.guide_message} (${analysis.recommendation_reason || '피사체 구도 정렬 요망'})`;
       recordBtn.disabled = true;
       recordBtn.textContent = '● 촬영 시작 (구도 대기)';
     }
@@ -1655,6 +1953,7 @@ function applyAiAnalysisToUI(analysis) {
 
   // 서버 응답 직후에도 현재 실시간 센서 이탈 여부를 즉시 재평가 (이탈 중 녹색 덮어쓰기 원천 방지)
   evaluateRealtimeOrientation();
+  renderGuidedMotionHud();
 
   // Phase A-4: 유사 촬영 사례 (YouTube 레퍼런스) 실시간 연동 표시
   const refOverlay = document.getElementById('refCaseOverlay');
@@ -1815,12 +2114,20 @@ function updateCameraAimUI(dir, message = '') {
 
 // 실시간 나침반/자이로(방향 오차 = 목표 각도 - 현재 각도) + 수평/틸트 추적 (녹화 전·중 모두 작동)
 function evaluateRealtimeOrientation() {
-  if (!latestAnalysisResult) return;
+  if (!latestAnalysisResult && !isRecording) return;
+
+  const isGuidedActive = Boolean(isRecording && activeGuidedStepInfo);
+  const stepTag = isGuidedActive
+    ? `STEP ${activeGuidedStepInfo.stepNum}/${activeGuidedStepInfo.totalSteps}`
+    : '';
+  const rollTol = isGuidedActive ? 4.5 : 4.0;
+  const yawTol = isGuidedActive ? 10.0 : 12.0;
+  const pitchTol = isGuidedActive ? 8.0 : 12.0;
 
   const roll = cameraOrientation.roll != null ? cameraOrientation.roll : 0;
-  const isLevel = Math.abs(roll) <= 4.0;
+  const isLevel = Math.abs(roll) <= rollTol;
 
-  // 1) 수평 이탈 검사 (±4° 초과 시 즉시 주황색 전환)
+  // 1) 수평 이탈 검사 (허용 오차 초과 시 즉시 주황색 전환)
   if (!isLevel) {
     isCompositionReady = false;
     liveFrame.classList.remove('ready');
@@ -1830,69 +2137,102 @@ function evaluateRealtimeOrientation() {
       recordBtn.textContent = '● 촬영 시작 (수평 맞춤 요망)';
     }
     const levelDir = roll > 0 ? 'level_right' : 'level_left';
-    updateCameraAimUI(levelDir, `기기가 ${roll > 0 ? '우측' : '좌측'}으로 기울어졌습니다 (${Math.abs(roll).toFixed(1)}°). 수평을 맞춰주세요.`);
-    frameBadge.textContent = `수평 이탈: ${Math.abs(roll).toFixed(1)}° 기울어짐`;
+    updateCameraAimUI(levelDir, `${isGuidedActive ? '[' + stepTag + '] ' : ''}기기가 ${roll > 0 ? '우측' : '좌측'}으로 기울어졌습니다 (${Math.abs(roll).toFixed(1)}°). 수평을 맞춰주세요.`);
+    frameBadge.textContent = `${isGuidedActive ? stepTag + ' ' : ''}수평 이탈: ${Math.abs(roll).toFixed(1)}°`;
     frameBadge.style.background = '#d97706';
+    renderGuidedMotionHud();
     return;
   }
 
-  // 2) 나침반/자이로 좌우 방향 오차 검사: Δθ = (목표 각도 - 현재 각도 + 180) % 360 - 180 (±12° 초과 시 즉시 주황색)
+  // 2) 나침반/자이로 좌우 방향 오차 검사: Δθ = (목표 각도 - 현재 각도 + 180) % 360 - 180
   const curH = getActiveHeading();
   let absHeadingErr = null;
   if (lockedTargetHeading !== null && curH !== null) {
     const rawDiff = lockedTargetHeading - curH;
     const deltaHeading = ((rawDiff + 180) % 360 + 360) % 360 - 180;
     absHeadingErr = Math.abs(deltaHeading);
-    if (absHeadingErr > 12.0) {
+    if (absHeadingErr > yawTol) {
       isCompositionReady = false;
       liveFrame.classList.remove('ready');
       if (targetReticle) targetReticle.classList.remove('aligned');
       const turnDir = deltaHeading > 0 ? 'right' : 'left';
       const turnKor = deltaHeading > 0 ? '우측(→)' : '좌측(←)';
-      updateCameraAimUI(turnDir, `방향 오차 ${absHeadingErr.toFixed(0)}° 이탈! 카메라를 ${turnKor}으로 돌려 경로 방향에 맞추세요.`);
-      frameBadge.textContent = `방향 이탈: ${turnKor} ${absHeadingErr.toFixed(0)}°`;
+      if (isGuidedActive) {
+        updateCameraAimUI(turnDir, `⚠️ [${stepTag}] AI 구도 진행 방향에서 ${absHeadingErr.toFixed(0)}° 뒤처졌습니다! ${turnKor}으로 천천히 따라가세요.`);
+        frameBadge.textContent = `${stepTag} 구도 이탈: ${turnKor} ${absHeadingErr.toFixed(0)}° 따라가세요`;
+      } else {
+        updateCameraAimUI(turnDir, `방향 오차 ${absHeadingErr.toFixed(0)}° 이탈! 카메라를 ${turnKor}으로 돌려 스타트 방향에 맞추세요.`);
+        frameBadge.textContent = `방향 이탈: ${turnKor} ${absHeadingErr.toFixed(0)}°`;
+      }
       frameBadge.style.background = '#d97706';
       if (!isRecording) {
         recordBtn.disabled = true;
         recordBtn.textContent = '● 촬영 시작 (방향 맞춤 요망)';
       }
+      renderGuidedMotionHud();
       return;
     }
   }
 
-  // 3) 상하 틸트(Pitch) 이탈 검사 (±12° 초과 시 즉시 주황색)
+  // 3) 상하 틸트(Pitch) 이탈 검사
   if (lockedTargetPitch !== null && cameraOrientation.pitch !== null) {
     const deltaPitch = lockedTargetPitch - cameraOrientation.pitch;
-    if (Math.abs(deltaPitch) > 12.0) {
+    if (Math.abs(deltaPitch) > pitchTol) {
       isCompositionReady = false;
       liveFrame.classList.remove('ready');
       if (targetReticle) targetReticle.classList.remove('aligned');
       const pitchDir = deltaPitch > 0 ? 'up' : 'down';
       const pitchKor = deltaPitch > 0 ? '위쪽(↑)' : '아래쪽(↓)';
-      updateCameraAimUI(pitchDir, `상하 각도 ${Math.abs(deltaPitch).toFixed(0)}° 이탈! 카메라를 ${pitchKor}으로 조정하세요.`);
-      frameBadge.textContent = `각도 이탈: ${pitchKor} ${Math.abs(deltaPitch).toFixed(0)}°`;
+      if (isGuidedActive) {
+        updateCameraAimUI(pitchDir, `⚠️ [${stepTag}] AI 구도 틸트에서 ${Math.abs(deltaPitch).toFixed(0)}° 벗어났습니다! 카메라를 ${pitchKor}으로 따라가세요.`);
+        frameBadge.textContent = `${stepTag} 각도 이탈: ${pitchKor} ${Math.abs(deltaPitch).toFixed(0)}°`;
+      } else {
+        updateCameraAimUI(pitchDir, `상하 각도 ${Math.abs(deltaPitch).toFixed(0)}° 이탈! 카메라를 ${pitchKor}으로 조정하세요.`);
+        frameBadge.textContent = `각도 이탈: ${pitchKor} ${Math.abs(deltaPitch).toFixed(0)}°`;
+      }
       frameBadge.style.background = '#d97706';
       if (!isRecording) {
         recordBtn.disabled = true;
         recordBtn.textContent = '● 촬영 시작 (각도 맞춤 요망)';
       }
+      renderGuidedMotionHud();
       return;
     }
   }
 
-  // 4) 방향 · 수평 · 구도 모두 일치 -> 초록색 화면 유지!
+  // 4) 녹화 중 능동 구도 전개 모드: 움직이는 AI 목표 구도를 잘 따라가고 있으므로 초록색 유지!
+  if (isGuidedActive) {
+    isCompositionReady = true;
+    liveFrame.classList.add('ready');
+    if (targetReticle) targetReticle.classList.add('aligned');
+    const info = activeGuidedStepInfo;
+    if (info.isComplete) {
+      updateCameraAimUI('none', '🎉 AI 3단계 구도 촬영 완료 (100%)! [■ 촬영 종료]를 눌러 영상을 저장하세요.');
+      frameBadge.textContent = '🎉 AI 구도 촬영 완료 (100%)';
+      frameBadge.style.background = '#059669';
+      guideText.textContent = '🎉 AI가 설계한 3단계 구도 촬영이 완료되었습니다! [■ 촬영 종료] 버튼을 눌러 저장하세요.';
+    } else {
+      const errTag = absHeadingErr !== null ? ` · 오차 ${absHeadingErr.toFixed(0)}°` : '';
+      updateCameraAimUI('none', `✓ [${stepTag} · ${info.phase}] ${info.instruction}`);
+      frameBadge.textContent = `✓ ${stepTag} 구도 추종 중 (${info.pct}%${errTag})`;
+      frameBadge.style.background = '#059669';
+      guideText.textContent = `🎬 [${stepTag} · ${info.phase}] ${info.instruction}`;
+    }
+    return;
+  }
+
+  // 5) 녹화 전 스타트 지점: 방향 · 수평 · 구도 모두 일치 -> 초록색 화면 및 [● 촬영 시작] 활성화
   if (latestAnalysisResult && (latestAnalysisResult.is_aligned || latestAnalysisResult.is_ready)) {
     isCompositionReady = true;
     liveFrame.classList.add('ready');
     if (targetReticle) targetReticle.classList.add('aligned');
-    if (!isRecording) {
-      recordBtn.disabled = false;
-      recordBtn.textContent = '● 촬영 시작';
-    }
+    recordBtn.disabled = false;
+    recordBtn.textContent = '● 촬영 시작';
     const errTag = absHeadingErr !== null ? ` (오차 ${absHeadingErr.toFixed(0)}°)` : '';
-    updateCameraAimUI('none', `✓ [${latestAnalysisResult.recommended_composition || 'AI 추천 구도'}] 방향·수평 일치${errTag}! 녹색을 유지하며 이동하세요.`);
-    frameBadge.textContent = `✓ 방향·구도 일치${errTag}`;
+    updateCameraAimUI('none', `✓ [${latestAnalysisResult.recommended_composition || 'AI 추천 구도'}] 스타트 안착${errTag}! [● 촬영 시작]을 눌러 AI 구도 전개를 시작하세요.`);
+    frameBadge.textContent = `✓ 스타트 안착${errTag}`;
     frameBadge.style.background = '#059669';
+    renderGuidedMotionHud();
   }
 }
 
@@ -2050,7 +2390,10 @@ function startRecording() {
   recordBtn.classList.add('recording');
   recordBtn.textContent = '■ 촬영 종료 (녹화 중)';
   recIndicator.classList.add('on');
-  statusEl.textContent = '스마트폰 센서 및 AI 보정 프레임 녹화 중...';
+  statusEl.textContent = '🎬 AI 3단계 능동 구도 전개 시작! 녹색 가이드를 따라 천천히 이동·패닝하세요.';
+
+  // 녹화 시작과 동시에 AI 3단계 능동 구도 전개 엔진 가동 (스타트 안착 이후 구도 방향 실시간 추적!)
+  startGuidedShootingMotion();
 
   recordWaypointSample();
   if (waypointTimerId) clearInterval(waypointTimerId);
@@ -2071,6 +2414,7 @@ function startRecording() {
 function stopRecording() {
   if (!isRecording) return;
   isRecording = false;
+  stopGuidedShootingMotion(true);
   if (renderFrameId) cancelAnimationFrame(renderFrameId);
   if (recTimerId) clearInterval(recTimerId);
   if (waypointTimerId) clearInterval(waypointTimerId);
@@ -2624,6 +2968,11 @@ if (urlParams.get('from_prescan') === '1') {
       if (Array.isArray(preInfo.waypoints) && preInfo.waypoints.length > 0) {
         activeRecommendedWaypoints = preInfo.waypoints;
       }
+      if (Array.isArray(preInfo.guidedMotionSteps) && preInfo.guidedMotionSteps.length >= 2) {
+        setActiveGuidedMotionSteps(preInfo.guidedMotionSteps, preInfo.topTech || currentPurpose);
+      } else {
+        setActiveGuidedMotionSteps(null, preInfo.topTech || currentPurpose);
+      }
       const statusNode = document.getElementById('status');
       if (statusNode) {
         statusNode.textContent = `🎯 현장 사전 분석 연동 완료: [${preInfo.topTech || currentPurpose}] · ${preInfo.compositionName || 'AI 추천 구도'}`;
@@ -2651,6 +3000,10 @@ if (selectPurp) {
   selectPurp.addEventListener('change', e => {
     currentPurpose = e.target.value;
     latestAnalysisResult = null; // 목적 변경 시 이전 AI 분석 결과 리셋
+    if (!isRecording) {
+      activeGuidedMotionSteps = buildDefaultGuidedSteps(currentPurpose);
+      renderGuidedMotionHud();
+    }
     const purpNames = {
       orbit: 'POI 원형 회전',
       dronie: '직선 드로니 후진',
@@ -3310,6 +3663,12 @@ function renderPreVideoAnalysisResult(analysis, dbSaved, assetId, pId) {
 
   // 타깃 레티클에 추천 구도 좌표 기본 반영
   applyPreVideoCompositionToReticle(comp);
+
+  // 3단계 능동 촬영 구도 전개(guided_motion_steps) 연동
+  const preSteps = analysis.guided_motion_steps || analysis.pre_video_analysis?.guided_motion_steps;
+  if (Array.isArray(preSteps) && preSteps.length >= 2) {
+    setActiveGuidedMotionSteps(preSteps);
+  }
 
   // 6. 5대 기본 촬영 기법 추천 (Step 5)
   const techRec = analysis.technique_recommendation || analysis.pre_video_analysis?.technique_recommendation;

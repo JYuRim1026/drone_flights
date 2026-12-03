@@ -625,6 +625,29 @@ def analyze_location_asset_keyframes(
 
     c_notes = (req.scene_intent or (project.scene_intent if project else None) or "추가 연출 및 제약사항 없음")
 
+    # 사용자 선호도 조회 (4대 요소 통합: 업로드 사진 + 프로젝트 기획 + 사용자 선호도 + 실행 가능성)
+    from backend.models.models import UserPreferenceScore
+    eff_uid = current_user.id if current_user else (project.user_id if project else None)
+    pref_tech_label = None
+    pref_comp_label = None
+    if eff_uid:
+        try:
+            top_t_row = db.query(UserPreferenceScore).filter(
+                UserPreferenceScore.user_id == eff_uid,
+                UserPreferenceScore.category == "technique"
+            ).order_by(UserPreferenceScore.preference_score.desc()).first()
+            top_c_row = db.query(UserPreferenceScore).filter(
+                UserPreferenceScore.user_id == eff_uid,
+                UserPreferenceScore.category == "composition"
+            ).order_by(UserPreferenceScore.preference_score.desc()).first()
+            if top_t_row:
+                pref_tech_label = top_t_row.preference_value
+            if top_c_row:
+                pref_comp_label = top_c_row.preference_value
+        except Exception:
+            pass
+    pref_summary_txt = f"선호 기법={pref_tech_label or '미지정'}, 선호 구도={pref_comp_label or '미지정'}"
+
     prompt = f"""당신은 항공촬영 및 시네마토그래피 전문 AI 감독입니다.
 촬영 예정 프로젝트 6대 분석 조건:
 1. 촬영 장소: {c_location}
@@ -633,49 +656,86 @@ def analyze_location_asset_keyframes(
 4. 촬영 시간: {c_time}
 5. 선호 촬영 기법: {c_technique}
 6. 기타 추가 연출 및 제약: {c_notes}
+7. 사용자 누적 선호도 분석: {pref_summary_txt}
 (프로젝트명: {proj_title})
 
-현장 참조 영상에서 추출된 대표 프레임 3장(15% 도입부, 50% 중심 장면, 85% 원경/마무리)입니다.
-이 3장의 연속된 공간 정보와 상기 6대 촬영 조건을 종합 분석하여 최적의 촬영 구도와 추천 기법을 다음 JSON 구조로만 엄격히 응답하십시오:
+⚠️ [절대 규칙 - 업로드 사진 시야 범위 엄수]:
+- 반드시 업로드된 사진 프레임 안에 **실제로 보이는 피사체·공간·구도 범위 내부에서만** 추천 구도와 3단계 촬영 동선(guided_motion_steps)을 설계하십시오.
+- 사진에 보이지 않는 외부 배경, 가려진 뒤편 공간, 존재하지 않는 랜드마크를 절대 추측·상상하지 마십시오.
+- target_x, target_y는 반드시 화면 안전 영역인 -0.35 ~ +0.35 범위 안에서만 지정하고, 좌우 회전각(target_yaw_offset_deg)은 반드시 업로드 사진 시야를 벗어나지 않는 -25° ~ +25° 이내, 상하 틸트(target_pitch_offset_deg)는 -10° ~ +10° 이내로만 설계하십시오.
+
+업로드된 현장 참조 이미지(최대 3장)와 상기 프로젝트 조건·사용자 선호도를 종합 분석하여 다음 JSON 구조로만 엄격히 응답하십시오:
 {{
-  "name": "핵심 피사체/랜드마크 명칭 (예: 한강 철교 주탑, 남산 서울타워 등)",
-  "title": "장소 및 랜드마크 요약 명칭 (예: 한강 철교 주탑과 여의도 스카이라인)",
-  "scene_type": "도시 건축|자연 풍경|해안 수변|인물 중심|공원 및 레저|역사 유적",
-  "lighting": "주간 맑은 순광|골든아워 온화한 조도|일몰 후 저조도|고조도 역광|흐린 날 확산광",
-  "summary": "장소의 시각적 공간 특성 및 환경 1~2문장 요약",
+  "name": "사진 속에 실제로 보이는 핵심 피사체 명칭",
+  "title": "사진 속 공간 및 피사체 요약 명칭",
+  "scene_type": "도시 건축|자연 풍경|해안 수변|인물 중심|공원 및 레저|실내 공간|역사 유적",
+  "lighting": "주간 맑은 순광|골든아워 온화한 조도|일몰 후 저조도|고조도 역광|흐린 날 확산광|실내 조명",
+  "summary": "업로드된 사진에 실제로 보이는 공간과 피사체 특성 1~2문장 요약",
   "detected_subjects": [
     {{
-      "name": "피사체 명칭",
-      "type": "건축물|자연지형|인물|차량/교통|조형물|수면",
-      "center_x": 0.0~1.0 (이미지 가로 0=좌, 0.5=중앙, 1=우),
-      "center_y": 0.0~1.0 (이미지 세로 0=상, 0.5=중앙, 1=하),
-      "occupancy_ratio": 0.0~1.0,
+      "name": "사진 속 피사체 명칭",
+      "type": "건축물|자연지형|인물|차량/교통|조형물|수면|사물",
+      "center_x": 0.15~0.85 (이미지 가로 0=좌, 0.5=중앙, 1=우),
+      "center_y": 0.15~0.85 (이미지 세로 0=상, 0.5=중앙, 1=하),
+      "occupancy_ratio": 0.05~0.75,
       "bounding_box": {{"x_min": 0.0, "y_min": 0.0, "x_max": 1.0, "y_max": 1.0}}
     }}
   ],
   "depth_layers": {{
-    "foreground": "근경 요소 설명",
-    "midground": "중경 요소 설명 (주 피사체 위치)",
-    "background": "원경 요소 설명"
+    "foreground": "사진 속 실제 근경 요소 설명",
+    "midground": "사진 속 실제 중경(주 피사체) 설명",
+    "background": "사진 속 실제 배경 설명"
   }},
   "recommended_composition": {{
     "composition_name": "대각선 리딩라인 구도|가로대칭 구도 (수평 대칭)|세로대칭 구도 (좌우 대칭)|3x3 삼분할 황금비율 구도 (Rule of Thirds)|피사체 중심 배치 구도 (Center Framing)|360도 회전 오빗 구도|슬로모션 시네마틱 트래킹 구도|항공 샷 버드아이 구도|광활한 풍경 파노라마 구도 (Negative Space)",
-    "target_x": -1.0~1.0 (화면 중심 0.0 기준 오프셋: -0.33=좌측 1/3, 0=정중앙, +0.33=우측 1/3),
-    "target_y": -1.0~1.0 (화면 중심 0.0 기준 오프셋: -0.33=상단 1/3, 0=정중앙, +0.33=하단 1/3),
-    "horizon_y": 0.0~1.0,
+    "target_x": -0.35~0.35 (화면 중심 0.0 기준 안전 오프셋),
+    "target_y": -0.35~0.35 (화면 중심 0.0 기준 안전 오프셋),
+    "horizon_y": 0.25~0.75,
     "is_horizon_visible": true,
-    "rationale": "추천 구도 선정 사유 1~2문장"
+    "rationale": "업로드된 사진의 실제 시야 범위와 사용자 목적·선호도에 맞춘 구도 선정 사유 1~2문장"
   }},
+  "guided_motion_steps": [
+    {{
+      "step": 1,
+      "phase": "스타트 구도 안착",
+      "duration_sec": 2,
+      "target_yaw_offset_deg": 0.0,
+      "target_pitch_offset_deg": 0.0,
+      "target_x": 0.0,
+      "target_y": 0.0,
+      "instruction": "사진 속 핵심 피사체를 스타트 구도에 맞추고 2초간 수평을 유지하세요."
+    }},
+    {{
+      "step": 2,
+      "phase": "AI 구도 전개 이동",
+      "duration_sec": 5,
+      "target_yaw_offset_deg": 15.0,
+      "target_pitch_offset_deg": 0.0,
+      "target_x": 0.25,
+      "target_y": 0.0,
+      "instruction": "사진에 보이는 시야 범위 안에서 천천히 목표 방향으로 카메라를 전개하세요."
+    }},
+    {{
+      "step": 3,
+      "phase": "마무리 구도 안착",
+      "duration_sec": 3,
+      "target_yaw_offset_deg": 20.0,
+      "target_pitch_offset_deg": 2.0,
+      "target_x": 0.30,
+      "target_y": -0.05,
+      "instruction": "최종 추천 구도에서 3초간 안정적으로 마무리 촬영하세요."
+    }}
+  ],
   "recommended_techniques": [
     {{
-      "technique_key": "orbit_poi|reveal|flyby|line|dronie",
+      "technique_key": "FORWARD|LATERAL|DIAGONAL_REVEAL|ORBIT|PANORAMA",
       "technique_name": "추천 기법 명칭",
       "fit_score": 50~100,
-      "reason": "해당 기법이 이 장면에 최적인 사유"
+      "reason": "사진에 보이는 공간 범위 내에서 안전하게 수행 가능한 사유"
     }}
   ],
   "visual_hazards": [
-    "시각적 주의 요소 (예: 고압 전선, 역광 암부 디테일 손실 등)"
+    "사진 속 실제 시각적 주의 요소"
   ]
 }}"""
 
@@ -808,13 +868,13 @@ def analyze_location_asset_keyframes(
             "bounding_box": {"x_min": 0.35, "y_min": 0.35, "x_max": 0.65, "y_max": 0.65}
         })
 
-    # 추천 구도 및 화면 오프셋 좌표 검증 (-1.0 ~ +1.0)
+    # 추천 구도 및 화면 오프셋 좌표 검증 (업로드 사진 안전 시야 내부 [-0.35, +0.35] 엄격 클램핑)
     raw_comp = raw_parsed.get("recommended_composition") or {}
     comp_name = str(raw_comp.get("composition_name") or "3x3 삼분할 황금비율 구도 (Rule of Thirds)").strip()
-    target_x = _clamp(raw_comp.get("target_x"), -1.0, 1.0, 0.0)
-    target_y = _clamp(raw_comp.get("target_y"), -1.0, 1.0, 0.0)
-    horizon_y = _clamp(raw_comp.get("horizon_y"), 0.0, 1.0, 0.45)
-    comp_rationale = str(raw_comp.get("rationale") or "피사체와 배경의 원근감을 극대화하는 추천 구도입니다.").strip()
+    target_x = _clamp(raw_comp.get("target_x"), -0.35, 0.35, 0.0)
+    target_y = _clamp(raw_comp.get("target_y"), -0.35, 0.35, 0.0)
+    horizon_y = _clamp(raw_comp.get("horizon_y"), 0.25, 0.75, 0.45)
+    comp_rationale = str(raw_comp.get("rationale") or "업로드된 사진에 보이는 시야 범위 내에서 피사체와 배경 균형을 살리는 구도입니다.").strip()
 
     validated_comp = {
         "composition_name": comp_name,
@@ -825,12 +885,12 @@ def analyze_location_asset_keyframes(
         "rationale": comp_rationale
     }
 
-    # 깊이 레이어 검증
+    # 깊이 레이어 검증 (사진에 없는 외부 풍경 환각 텍스트 방지)
     raw_depth = raw_parsed.get("depth_layers") or {}
     validated_depth = {
-        "foreground": str(raw_depth.get("foreground") or "근경 산책로 및 수변 지형").strip(),
-        "midground": str(raw_depth.get("midground") or f"{name_val} 위치 구간").strip(),
-        "background": str(raw_depth.get("background") or "원경 스카이라인 및 하늘").strip()
+        "foreground": str(raw_depth.get("foreground") or "업로드 사진 내 근경 요소").strip(),
+        "midground": str(raw_depth.get("midground") or f"업로드 사진 내 {name_val} 구간").strip(),
+        "background": str(raw_depth.get("background") or "업로드 사진 내 배경 영역").strip()
     }
 
     # 추천 기법 검증
@@ -893,7 +953,78 @@ def analyze_location_asset_keyframes(
         route_constraints=route_constraints
     )
 
+    # 사용자 선호 기법 및 프로젝트 희망 기법 가중 반영 (실행 가능한 기법 범위 내에서만)
+    pref_candidates = []
+    if desired_list:
+        pref_candidates.append(technique_service.map_to_base_5(str(desired_list[0])))
+    if pref_tech_label:
+        pref_candidates.append(technique_service.map_to_base_5(str(pref_tech_label)))
+
+    feasibility_map = tech_rec.get("feasibility") or {}
+    scores_map = tech_rec.get("scores") or {}
+    for pc in pref_candidates:
+        if pc in scores_map and (feasibility_map.get(pc, {}).get("is_executable", True)):
+            scores_map[pc] = round(min(99.0, float(scores_map[pc]) + 10.0), 1)
+    if scores_map:
+        executable_keys = [k for k in scores_map if feasibility_map.get(k, {}).get("is_executable", True)]
+        if executable_keys:
+            best_exec = max(executable_keys, key=lambda k: float(scores_map.get(k, 0)))
+            tech_rec["recommended_technique"] = best_exec
+            tech_rec["scores"] = scores_map
+
     top_tech_id = tech_rec.get("recommended_technique", "FORWARD")
+
+    # 8-1. 업로드 사진 시야 범위 내 3단계 구도 전개 동선(guided_motion_steps) 검증 및 생성
+    def _build_default_inframe_steps(tech_id: str, tx: float, ty: float, subj_label: str, c_label: str):
+        t = str(tech_id or "FORWARD").upper()
+        if t == "LATERAL":
+            return [
+                {"step": 1, "phase": "스타트 구도 안착", "duration_sec": 2, "target_yaw_offset_deg": 0.0, "target_pitch_offset_deg": 0.0, "target_x": round(max(-0.25, min(0.25, tx)), 2), "target_y": round(ty, 2), "instruction": f"사진 속 '{subj_label}'을 스타트 구도에 맞추고 2초간 수평을 유지하세요."},
+                {"step": 2, "phase": "측면 구도 전개", "duration_sec": 5, "target_yaw_offset_deg": 14.0, "target_pitch_offset_deg": 0.0, "target_x": 0.28, "target_y": round(ty, 2), "instruction": "사진 시야 범위 안에서 오른쪽으로 천천히 14° 이동·패닝하며 삼분할 여백을 전개하세요."},
+                {"step": 3, "phase": "마무리 구도 안착", "duration_sec": 3, "target_yaw_offset_deg": 18.0, "target_pitch_offset_deg": 0.0, "target_x": 0.30, "target_y": round(ty, 2), "instruction": f"최종 '{c_label}' 균형점에서 3초간 안정적으로 마무리 촬영하세요."}
+            ]
+        elif t == "DIAGONAL_REVEAL":
+            return [
+                {"step": 1, "phase": "전경 스타트 안착", "duration_sec": 2, "target_yaw_offset_deg": 0.0, "target_pitch_offset_deg": 0.0, "target_x": -0.18, "target_y": 0.10, "instruction": "사진 속 전경 요소를 좌측 하단에 두고 2초간 스타트 수평을 맞추세요."},
+                {"step": 2, "phase": "대각선 리빌 전개", "duration_sec": 5, "target_yaw_offset_deg": 15.0, "target_pitch_offset_deg": 5.0, "target_x": 0.18, "target_y": -0.08, "instruction": "오른쪽 위 대각선(+15°, 틸트업 +5°)으로 천천히 전개하며 사진 속 주 피사체를 드러내세요."},
+                {"step": 3, "phase": "리빌 피니시 안착", "duration_sec": 3, "target_yaw_offset_deg": 20.0, "target_pitch_offset_deg": 6.0, "target_x": 0.25, "target_y": -0.10, "instruction": "드러난 주 피사체와 배경의 대각선 구도를 3초간 안정적으로 유지하며 마무리하세요."}
+            ]
+        elif t == "PANORAMA":
+            return [
+                {"step": 1, "phase": "좌측 풍경 시작", "duration_sec": 2, "target_yaw_offset_deg": 0.0, "target_pitch_offset_deg": 0.0, "target_x": -0.20, "target_y": round(ty, 2), "instruction": "사진 속 풍경의 좌측 기준점에 수평선을 반듯하게 맞추고 2초간 고정하세요."},
+                {"step": 2, "phase": "수평 파노라마 전개", "duration_sec": 6, "target_yaw_offset_deg": 18.0, "target_pitch_offset_deg": 0.0, "target_x": 0.15, "target_y": round(ty, 2), "instruction": "수평을 유지한 채 오른쪽으로 천천히 18° 패닝하며 사진에 담긴 넓은 풍경을 연결하세요."},
+                {"step": 3, "phase": "풍경 마무리 안착", "duration_sec": 3, "target_yaw_offset_deg": 24.0, "target_pitch_offset_deg": 0.0, "target_x": 0.25, "target_y": round(ty, 2), "instruction": "우측 여백 균형 지점에서 3초간 정지하여 시원한 풍경 샷을 완성하세요."}
+            ]
+        elif t == "ORBIT":
+            return [
+                {"step": 1, "phase": "피사체 중앙 고정", "duration_sec": 2, "target_yaw_offset_deg": 0.0, "target_pitch_offset_deg": 0.0, "target_x": 0.0, "target_y": 0.0, "instruction": f"사진 속 '{subj_label}'을 정중앙에 고정하고 2초간 수평을 맞추세요."},
+                {"step": 2, "phase": "완만한 호 선회", "duration_sec": 5, "target_yaw_offset_deg": -15.0, "target_pitch_offset_deg": 0.0, "target_x": 0.0, "target_y": 0.0, "instruction": "피사체를 화면 중앙에 유지한 채 왼쪽 방향으로 천천히 15° 선회하며 입체감을 담으세요."},
+                {"step": 3, "phase": "선회 마무리 안착", "duration_sec": 3, "target_yaw_offset_deg": -22.0, "target_pitch_offset_deg": 0.0, "target_x": 0.0, "target_y": 0.0, "instruction": "피사체 중앙 균형을 유지하며 3초간 안정적으로 마무리 촬영하세요."}
+            ]
+        else:  # FORWARD
+            return [
+                {"step": 1, "phase": "스타트 구도 안착", "duration_sec": 2, "target_yaw_offset_deg": 0.0, "target_pitch_offset_deg": 0.0, "target_x": round(tx, 2), "target_y": round(ty, 2), "instruction": f"사진 속 '{subj_label}'을 프레임 중심에 맞추고 2초간 수평을 유지하세요."},
+                {"step": 2, "phase": "직선 접근 & 틸트 전개", "duration_sec": 5, "target_yaw_offset_deg": 0.0, "target_pitch_offset_deg": 4.0, "target_x": round(tx, 2), "target_y": round(max(-0.25, ty - 0.08), 2), "instruction": "좌우 방향을 흔들리지 않게 유지하며 천천히 전진하고 살짝 틸트업(+4°)해 웅장함을 강조하세요."},
+                {"step": 3, "phase": "피사체 클로즈업 안착", "duration_sec": 3, "target_yaw_offset_deg": 0.0, "target_pitch_offset_deg": 6.0, "target_x": round(tx, 2), "target_y": round(max(-0.25, ty - 0.10), 2), "instruction": f"최종 '{c_label}' 프레임을 3초간 흔들림 없이 유지하며 촬영을 마무리하세요."}
+            ]
+
+    raw_steps = raw_parsed.get("guided_motion_steps")
+    validated_motion_steps = []
+    if isinstance(raw_steps, list) and len(raw_steps) >= 2:
+        for idx_s, st in enumerate(raw_steps[:4]):
+            if isinstance(st, dict):
+                validated_motion_steps.append({
+                    "step": idx_s + 1,
+                    "phase": str(st.get("phase") or f"{idx_s + 1}단계 구도 전개").strip(),
+                    "duration_sec": int(_clamp(st.get("duration_sec"), 2, 8, 4)),
+                    "target_yaw_offset_deg": round(_clamp(st.get("target_yaw_offset_deg"), -25.0, 25.0, 0.0), 1),
+                    "target_pitch_offset_deg": round(_clamp(st.get("target_pitch_offset_deg"), -10.0, 10.0, 0.0), 1),
+                    "target_x": round(_clamp(st.get("target_x"), -0.35, 0.35, target_x), 2),
+                    "target_y": round(_clamp(st.get("target_y"), -0.35, 0.35, target_y), 2),
+                    "instruction": str(st.get("instruction") or "수평을 유지하며 AI 안내 방향을 천천히 따라가세요.").strip()
+                })
+    if len(validated_motion_steps) < 2:
+        validated_motion_steps = _build_default_inframe_steps(top_tech_id, target_x, target_y, name_val, comp_name)
 
     # 기법별 독립 경로 또는 회전 가이드 생성
     start_lat_val = poi_lat if poi_lat else 37.5284000
@@ -920,12 +1051,14 @@ def analyze_location_asset_keyframes(
         "model_used": model_used,
         "technique_recommendation": tech_rec,
         "recommended_path": path_gen_res,
+        "guided_motion_steps": validated_motion_steps,
         "pre_video_analysis": {
             "detected_subjects": validated_subjects,
             "depth_layers": validated_depth,
             "recommended_composition": validated_comp,
             "recommended_techniques": validated_techs,
             "visual_hazards": validated_hazards,
+            "guided_motion_steps": validated_motion_steps,
             "technique_recommendation": tech_rec,
             "recommended_path": path_gen_res
         }
@@ -944,7 +1077,8 @@ def analyze_location_asset_keyframes(
         "db_saved": True,
         "analysis": final_features,
         "technique_recommendation": tech_rec,
-        "recommended_path": path_gen_res
+        "recommended_path": path_gen_res,
+        "guided_motion_steps": validated_motion_steps
     }
 
 

@@ -831,6 +831,7 @@ class AIService:
             asset_rec_waypoints = []
             asset_rec_tech = None
             asset_prescan_comp = None
+            asset_guided_steps = []
             if loc_assets:
                 matched_poi = None
                 features_list = []
@@ -850,6 +851,12 @@ class AIService:
                             pre_an = feat.get("pre_video_analysis")
                             if isinstance(pre_an, dict) and isinstance(pre_an.get("recommended_composition"), dict):
                                 asset_prescan_comp = pre_an.get("recommended_composition")
+                        if not asset_guided_steps:
+                            steps_cand = feat.get("guided_motion_steps")
+                            if not steps_cand and isinstance(feat.get("pre_video_analysis"), dict):
+                                steps_cand = feat.get("pre_video_analysis").get("guided_motion_steps")
+                            if isinstance(steps_cand, list) and len(steps_cand) >= 2:
+                                asset_guided_steps = steps_cand
                         if not asset_rec_tech:
                             t_rec = feat.get("technique_recommendation")
                             if isinstance(t_rec, dict) and t_rec.get("recommended_technique"):
@@ -859,7 +866,8 @@ class AIService:
                     "summary": ", ".join(features_list[:3]),
                     "matched_poi_name": matched_poi,
                     "prescan_composition": asset_prescan_comp,
-                    "prescan_technique": asset_rec_tech
+                    "prescan_technique": asset_rec_tech,
+                    "guided_motion_steps": asset_guided_steps
                 }
 
             # ③ 촬영 경로 데이터 (Phase 8 공통 & Phase 9 맞춤 통합 경로)
@@ -1266,14 +1274,19 @@ class AIService:
 4. 촬영 시간대: {project_data.get('target_time', '주간')}
 5. 선호 촬영 기법: {tech_str}
 6. 기타 추가 연출 및 제약: {scene_intent or project_data.get('scene_intent') or '추가 연출 및 제약사항 없음'}
-(프로젝트명: {project_data.get('title', '시네마틱 프로젝트')}, 사용자 최상위 선호 기법: '{user_pref_data.get('top_technique') or purpose}')
+(프로젝트명: {project_data.get('title', '시네마틱 프로젝트')}, 사용자 최상위 선호 기법: '{user_pref_data.get('top_technique') or purpose}', 사용자 선호 구도: '{user_pref_data.get('top_composition') or '미지정'}')
 - 사전 등록 장소 특징: {location_asset_data.get('summary', '특징 정보 없음')} (연계 피사체: {location_asset_data.get('matched_poi_name', '일반 피사체')})
+
+[엄격한 프레임 내부 구도 제한 (In-Frame Grounding)]
+- 반드시 현재 카메라 이미지 안에 실제로 보이는 피사체와 공간만을 기준으로 구도를 추천하십시오.
+- 화면 밖의 보이지 않는 풍경·건물·고도 상승이나 과도한 이동을 지시하지 마십시오.
+- target_x와 target_y는 반드시 현재 프레임의 안전 시야 내부인 -0.35 ~ +0.35 범위로만 지정하십시오.
 
 스마트폰 후면 카메라에서 캡처된 이 장면을 정밀 분석하여 다음 JSON 스키마로만 엄격히 응답하십시오:
 {{
   "subject": {{
     "type": "사람|건물|자연|차량|조형물|수면",
-    "name": "피사체 명칭 (예: 한강 철교, 걷는 인물 등)",
+    "name": "화면 안에 실제 보이는 피사체 명칭",
     "center_x": 0.0~1.0 (가로 비율: 0=좌측, 0.5=중앙, 1=우측),
     "center_y": 0.0~1.0 (세로 비율: 0=상단, 0.5=중앙, 1=하단),
     "occupancy_ratio": 0.0~1.0,
@@ -1284,7 +1297,7 @@ class AIService:
     "type": "도심 수변 공원|스카이라인|자연 산림|실내|도로|야외",
     "lighting": "골든아워 온화한 순광|주간 맑은 조도|일몰 후 저조도|고조도 역광",
     "sky_ratio": 0.0~1.0,
-    "summary": "배경 및 주변 환경 요약 (1~2문장)"
+    "summary": "화면에 실제 보이는 배경 및 주변 환경 요약 (1~2문장)"
   }},
   "horizon": {{
     "horizon_y": 0.0~1.0,
@@ -1294,9 +1307,9 @@ class AIService:
   }},
   "composition": {{
     "recommended_name": "대각선 리딩라인 구도|가로대칭 구도 (수평 대칭)|세로대칭 구도 (좌우 대칭)|복합 대칭 구도 (대각선·세로·가로)|3x3 삼분할 황금비율 구도 (Rule of Thirds)|피사체 중심 배치 구도 (Center Framing)|360도 회전 오빗 구도 (Orbit)|슬로모션 시네마틱 트래킹 구도|항공 샷 버드아이 구도|광활한 풍경 파노라마 구도 (Negative Space)",
-    "reason": "추천 구도 선정 사유 1~2문장",
-    "target_x": -1.0~1.0 (중심 0.0 기준 오프셋: 0=정중앙, -0.33=좌측 1/3, +0.33=우측 1/3),
-    "target_y": -1.0~1.0 (중심 0.0 기준 오프셋: 0=정중앙, -0.33=상단 1/3, +0.33=하단 1/3)
+    "reason": "현재 보이는 장면과 프로젝트·선호도를 반영한 추천 사유 1~2문장",
+    "target_x": -0.35~0.35 (중심 0.0 기준 안전 시야 오프셋: 0=정중앙, -0.30=좌측 1/3, +0.30=우측 1/3),
+    "target_y": -0.35~0.35 (중심 0.0 기준 안전 시야 오프셋: 0=정중앙, -0.30=상단 1/3, +0.30=하단 1/3)
   }}
 }}
 """
@@ -1503,6 +1516,10 @@ class AIService:
         # =====================================================================
         # Step 4. 촬영 방향 안내 (Shooting Guide) 및 초록색 프레임 판정
         # =====================================================================
+        # 화면 안전 시야 내부([-0.35, +0.35])로 목표 구도 좌표 엄격 제한 (프레임 밖 유도 원천 차단)
+        target_x = round(max(-0.35, min(0.35, cls._safe_float(target_x, 0.0))), 3)
+        target_y = round(max(-0.35, min(0.35, cls._safe_float(target_y, 0.0))), 3)
+
         curr_x_norm = round((subject_cx - 0.5) * 2.0, 3)
         curr_y_norm = round((subject_cy - 0.5) * 2.0, 3)
         offset_x = round(curr_x_norm - target_x, 3)
