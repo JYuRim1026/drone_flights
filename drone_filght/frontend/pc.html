@@ -1667,7 +1667,7 @@ button { cursor: pointer; }
           </div>
           <div class="airaxis-header-actions">
             <div class="airaxis-pill-group">
-              <span class="airaxis-pill">📅 오늘 (2026-11-11) ▼</span>
+              <span class="airaxis-pill" id="cinemaHeaderDatePill" style="cursor:pointer;" title="클릭하여 촬영 예정일 변경" onclick="try{ $('projInputDate').showPicker(); }catch(e){ $('projInputDate')?.focus(); }">📅 오늘 ▼</span>
               <span class="airaxis-pill">🌤️ 기상 양호 (Safe) ▼</span>
               <span class="airaxis-pill">🛸 250g 이하 완구/경량 ▼</span>
             </div>
@@ -1881,7 +1881,7 @@ button { cursor: pointer; }
                     <span id="cinemaSceneBadge" class="status-pill" style="background:#eff6ff; color:#1d4ed8; font-weight:750; font-size:12px; padding:3px 10px;">🎯 황금빛 일몰 &amp; 강변 실루엣</span>
                   </div>
                   <div style="font-size:12px; color:#64748b; margin-top:4px;" id="cinemaLocDate">
-                    서울 여의도 한강공원 (한강 수변) · 2026-11-11
+                    촬영 장소 및 예정일 연동 중...
                   </div>
                 </div>
                 <!-- Action icons matching Image 1 top-left zoom controls -->
@@ -6986,12 +6986,43 @@ function renderProjectQr(projCode) {
 /* =============================================================
  * 6대 독립 박스 촬영 프로젝트 작성 및 검증 로직
  * ============================================================= */
+function getLocalTodayDateStr() {
+  const now = new Date();
+  const y = now.getFullYear();
+  const m = String(now.getMonth() + 1).padStart(2, '0');
+  const d = String(now.getDate()).padStart(2, '0');
+  return `${y}-${m}-${d}`;
+}
+
+function normalizeDateToIso(rawDate) {
+  if (!rawDate) return '';
+  const s = String(rawDate).trim();
+  if (/^\d{4}-\d{2}-\d{2}$/.test(s)) return s;
+  const kr = s.match(/(\d{4})\s*년\s*(\d{1,2})\s*월\s*(\d{1,2})\s*일/);
+  if (kr) {
+    return `${kr[1]}-${String(kr[2]).padStart(2, '0')}-${String(kr[3]).padStart(2, '0')}`;
+  }
+  return '';
+}
+
+function updateCinemaHeaderDatePill(dateStr) {
+  const pill = $('cinemaHeaderDatePill');
+  if (!pill) return;
+  const todayStr = getLocalTodayDateStr();
+  const iso = normalizeDateToIso(dateStr) || todayStr;
+  if (iso === todayStr) {
+    pill.textContent = `📅 오늘 (${iso}) ▼`;
+  } else {
+    pill.textContent = `📅 예정일 (${iso}) ▼`;
+  }
+}
+
 function initProjectCreationUI() {
   const dateInput = $('projInputDate');
   if (dateInput && !dateInput.value) {
-    const today = new Date();
-    dateInput.value = today.toISOString().split('T')[0];
+    dateInput.value = getLocalTodayDateStr();
   }
+  updateCinemaHeaderDatePill(dateInput?.value || getLocalTodayDateStr());
 
   // 1. 촬영 목적 '기타' 선택 시 직접 입력 인풋 토글
   const purposeSelect = $('projSelectPurpose');
@@ -7115,7 +7146,7 @@ function get6InputsData() {
   if (purpose === '기타') {
     purpose = $('projInputPurposeCustom')?.value.trim() || '기타 사용자 지정 목적';
   }
-  const dateStr = $('projInputDate')?.value || new Date().toISOString().split('T')[0];
+  const dateStr = $('projInputDate')?.value || getLocalTodayDateStr();
   const startTime = $('projInputStartTime')?.value || '15:00';
   const endTime = $('projInputEndTime')?.value || '17:00';
   const targetTime = `${startTime} ~ ${endTime}`;
@@ -7146,9 +7177,11 @@ function get6InputsData() {
 
 function syncCinemaDashboardWith6Inputs(info) {
   if (!info) info = get6InputsData();
+  const activeDate = normalizeDateToIso(info.date) || getLocalTodayDateStr();
+  updateCinemaHeaderDatePill(activeDate);
   if ($('cinemaFeaturedCode')) $('cinemaFeaturedCode').textContent = info.code || (typeof activeProjectCode !== 'undefined' ? activeProjectCode : 'SHOT 3230');
   if ($('cinemaSceneBadge')) $('cinemaSceneBadge').textContent = `🎯 ${info.purpose || '자연·풍경 촬영'}`;
-  if ($('cinemaLocDate')) $('cinemaLocDate').textContent = `${info.location} · ${info.date || new Date().toISOString().split('T')[0]}`;
+  if ($('cinemaLocDate')) $('cinemaLocDate').textContent = `${info.location} · ${activeDate}`;
   
   const techLabel = info.preferredTech ? `${info.preferredTech} 촬영 기법` : 'AI 추천 맞춤 기법';
   if ($('cinemaModeBadge')) $('cinemaModeBadge').textContent = `${info.purpose} — ${techLabel}`;
@@ -7175,7 +7208,7 @@ async function createNewShootingProject() {
     purpose = $('projInputPurposeCustom')?.value.trim() || '기타 사용자 지정 목적';
   }
 
-  const dateStr = $('projInputDate')?.value || new Date().toISOString().split('T')[0];
+  const dateStr = $('projInputDate')?.value || getLocalTodayDateStr();
   const startTime = $('projInputStartTime')?.value || '15:00';
   const endTime = $('projInputEndTime')?.value || '17:00';
 
@@ -7291,10 +7324,13 @@ async function loadPcSavedProjects(highlightCode = null) {
       return;
     }
 
+    const scrollHint = userProjects.length >= 3
+      ? `<span style="font-size:10px; color:#2563eb; background:#eff6ff; padding:1px 6px; border-radius:6px;">↕ 스크롤 가능</span>`
+      : `<span style="font-size:10px; color:#059669;">● 모바일 실시간 연동</span>`;
     const headerHtml = `
-      <div style="display:flex; justify-content:space-between; align-items:center; font-size:11.5px; font-weight:800; color:#1d4ed8; padding:2px 4px;">
+      <div style="display:flex; justify-content:space-between; align-items:center; font-size:11.5px; font-weight:800; color:#1d4ed8; padding:2px 4px; margin-bottom:2px;">
         <span>💾 DB 저장 프로젝트 (${userProjects.length})</span>
-        <span style="font-size:10px; color:#059669;">● 모바일 실시간 연동</span>
+        ${scrollHint}
       </div>
     `;
 
@@ -7304,7 +7340,7 @@ async function loadPcSavedProjects(highlightCode = null) {
       const techs = Array.isArray(p.desired_techniques) && p.desired_techniques.length > 0 ? p.desired_techniques.join(', ') : 'AI 자동추천';
       const safeTitle = (p.title || '촬영 프로젝트').replace(/'/g, "\\'").replace(/"/g, '&quot;');
       return `
-        <div class="airaxis-project-item ${isAct ? 'active' : ''}" onclick="selectSavedPcProject(${p.id})" style="border-left:3px solid #2563eb;">
+        <div class="airaxis-project-item ${isAct ? 'active' : ''}" onclick="selectSavedPcProject(${p.id})" style="border-left:3px solid #2563eb; flex-shrink:0;">
           <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:4px; gap:6px;">
             <div style="font-weight:800; font-size:12.5px; color:var(--navy); display:flex; align-items:center; gap:5px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">
               <span>📌</span> <span>${(p.title || '촬영 프로젝트').replace(/</g, '&lt;')}</span>
@@ -7326,7 +7362,11 @@ async function loadPcSavedProjects(highlightCode = null) {
       `;
     }).join('');
 
-    container.innerHTML = headerHtml + cardsHtml + `<div style="border-bottom:1px dashed #e2e8f0; margin:4px 0 2px;"></div>`;
+    const scrollStyle = userProjects.length >= 3
+      ? 'display:flex; flex-direction:column; gap:8px; max-height:315px; overflow-y:auto; padding-right:4px; scrollbar-width:thin;'
+      : 'display:flex; flex-direction:column; gap:8px;';
+
+    container.innerHTML = headerHtml + `<div style="${scrollStyle}">${cardsHtml}</div>` + `<div style="border-bottom:1px dashed #e2e8f0; margin:4px 0 2px;"></div>`;
   } catch (err) {
     console.warn('저장된 PC 프로젝트 목록 로드 오류:', err);
   }
@@ -7360,8 +7400,9 @@ function selectSavedPcProject(projId) {
 
   activeProjectCode = p.project_code || `DRONE_${p.id}`;
   if ($('projInputLocation')) $('projInputLocation').value = p.place_name || '';
-  if ($('projInputDate') && p.target_date && /^\d{4}-\d{2}-\d{2}$/.test(p.target_date)) {
-    $('projInputDate').value = p.target_date;
+  const normIsoDate = normalizeDateToIso(p.target_date);
+  if ($('projInputDate') && normIsoDate) {
+    $('projInputDate').value = normIsoDate;
   }
   if (p.target_time && p.target_time.includes('~')) {
     const parts = p.target_time.split('~').map(s => s.trim());

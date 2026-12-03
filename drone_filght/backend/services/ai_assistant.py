@@ -216,8 +216,8 @@ FLIGHT_APPROVAL_SYSTEM_PROMPT = """# AI 드론 비행 신청 도우미 - 시스�
 - 사용자가 입력하지 않은 정보는 임의로 채우지 않는다.
 
 ## 4. 대화 중 일반 질문 처리 및 신청 정보 유지
-- 비행 신청 정보를 수집하는 도중 사용자가 항공법규, 기상 조건, 기체 지식 등 다른 일반 질문을 하더라도 기존 수집한 신청 정보를 절대 삭제하거나 초기화하지 않는다.
-- 질문에 명쾌하게 답변한 후, "현재까지 입력된 신청 정보는 유지하고 있어요!"와 같이 안심시키고 아직 수집하지 않은 신청 정보를 이어서 질문한다.
+- 비행 신청 정보를 수집하는 도중 사용자가 항공법규, 기상 조건, 기체 지식, 용어 의미(예: "시계비행이 뭐야?", "야간비행이 뭐예요?", "반경은 어떻게 정해?") 등을 질문하면 **절대 해당 항목을 답변 완료/선택한 것으로 application_info에 기록하지 말고(기존 값 또는 null 유지)**, 질문에 친절하고 명쾌하게 답변한다.
+- 답변 후 "현재까지 입력된 신청 정보는 그대로 유지하고 있어요!"와 같이 안심시키고 아직 수집하지 않은 신청 정보를 이어서 질문한다.
 
 ## 5. 외부 API 활용 및 정보 정확성
 - 기상/위치/공역 정보는 검증된 데이터만 안내하며, API를 조회하지 않은 정보를 거짓으로 지어내지 않는다.
@@ -418,16 +418,56 @@ def _rule_based_flight_approval_response(user_query, conversation_history, app_i
     current_expected = before_missing[0] if before_missing else None
     before_snapshot = json.dumps(app_info, ensure_ascii=False, sort_keys=True)
 
-    # 1. General Question Check
+    # 1. Explanatory / Conceptual / General Question Check (절대 application_info를 변경하지 않음!)
+    is_concept_question = (
+        "?" in q
+        or any(k in q for k in [
+            "뭐야", "뭐예요", "뭐에요", "무엇", "뭔가", "뭔지", "뜻이", "뜻은", "의미",
+            "차이", "설명해", "알려줘", "알려주", "궁금", "어떻게 달라", "어떻게 정", "어떤 거", "어떤거", "무슨 뜻"
+        ])
+    )
     is_general = any(k in q for k in ["풍속", "바람", "기상", "비행 중지", "멈추", "과태료", "벌금", "수리", "고장", "자격증", "어려워", "괜찮아", "규정", "법률"])
-    has_specific_data = any(k in q for k in ["캠퍼스", "서울", "미터", "m", "시", "날릴", "비행할", "촬영", "카메라", "내일", "오늘", "모레", "요일", "주 뒤", "주 후", "일 뒤", "시계비행", "야간비행", "레저", "반경", "동일"])
+    # 사용자가 명시적으로 "등록해줘 / 이걸로 해줘"라고 하지 않은 순수 질문이면 개념 설명으로 응답
+    is_explicit_register = any(k in q for k in ["등록해", "로 해줘", "으로 해줘", "선택할게", "할게요", "할래"])
 
-    if is_general and not has_specific_data:
-        ans_short = "풍속과 기상에 따른 비행 가능 여부는 기체 성능과 공역 규정에 따라 달라져요. 1번 탭에서 해당 장소의 기상청 실시간 정보와 공역을 함께 확인하실 수 있어요."
+    if (is_concept_question and not is_explicit_register) or (is_general and not any(k in q for k in ["캠퍼스", "서울", "날릴", "비행할", "등록"])):
+        if any(k in q_lower for k in ["시계비행", "vlos", "야간비행", "가시권외", "bvlos", "비행방식"]):
+            ans_short = (
+                "👁️ **비행방식 용어 안내**:\n"
+                "• **시계비행 (VLOS)**: 조종자가 드론을 **육안으로 직접 보면서** 조종하는 가장 일반적인 주간 비행 방식입니다. (모니터/FPV 화면만 보고 날리는 건 시계비행이 아니에요.)\n"
+                "• **야간비행**: 일몰 후 ~ 일출 전 어두운 시간대 비행으로, 별도 **특별비행승인**이 필요합니다.\n"
+                "• **가시권외 비행 (BVLOS)**: 드론이 육안 시야를 벗어나 멀리 비행하는 방식으로, 역시 **특별비행승인**이 필요합니다.\n\n"
+                "💡 일반적인 주간 레저·촬영 비행이라면 **'시계비행 (VLOS)'**을 선택하시면 됩니다!"
+            )
+        elif any(k in q for k in ["반경", "고도"]):
+            ans_short = (
+                "📏 **비행 반경과 고도 기준 안내**:\n"
+                "• **예정 고도**: 대한민국 항공안전법상 지표면/수면 기준 **최고 150m 이하**가 기본 한도입니다. (일반 촬영은 50~120m 권장)\n"
+                "• **비행 반경**: 이륙 지점 기준 드론이 비행할 수평 거리로, 시계비행 기준 보통 **300m ~ 500m**를 입력합니다."
+            )
+        elif any(k in q for k in ["촬영기간", "촬영장비"]):
+            ans_short = (
+                "📷 **촬영기간 및 촬영장비 안내**:\n"
+                "• **촬영기간**: 항공촬영을 진행하는 날짜로, 비행과 동시에 촬영하면 **'비행기간과 동일'**, 촬영 없이 비행만 하면 **'촬영 없음'**을 입력합니다.\n"
+                "• **촬영장비 명칭·종류**: 드론 내장 카메라 모델명(예: `DJI Mini 4 Pro 내장 카메라`)을 적거나, 촬영이 없으면 **'촬영장비 없음'**으로 작성합니다."
+            )
+        elif any(k in q for k in ["목적", "레저"]):
+            ans_short = (
+                "🎯 **비행목적 선택 기준**:\n"
+                "• 개인 취미·조종 연습: **레저비행**\n"
+                "• 풍경·홍보 영상/사진 촬영: **항공촬영**\n"
+                "• 학교 과제·캡스톤·연구: **교육·연구**\n"
+                "• 건축물·시설 안전 확인: **시설물 안전점검**"
+            )
+        elif any(k in q for k in ["풍속", "바람", "기상"]):
+            ans_short = "🌬️ 풍속과 기상에 따른 비행 가능 여부는 기체 성능과 공역 규정에 따라 달라져요. 1번 탭에서 해당 장소의 기상청 실시간 풍속·강수 정보와 공역을 함께 확인하실 수 있어요."
+        else:
+            ans_short = get_ai_response(q, allow_llm=False)
+
         _, missing, rate = _calc_progress()
         return {
             "intent": "general_question",
-            "assistant_message": f"{ans_short}\n현재까지 입력된 신청 정보는 유지하고 있어요!\n{_next_question_prompt(missing)}",
+            "assistant_message": f"{ans_short}\n\n현재까지 입력된 신청 정보는 그대로 유지하고 있어요! 😊\n{_next_question_prompt(missing)}",
             "application_info": app_info,
             "missing_fields": missing,
             "completion_rate": rate,
