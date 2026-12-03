@@ -194,6 +194,7 @@ class AnalyzeRequest(BaseModel):
     current_timestamp: Optional[str] = Field(None, description="스마트폰 GPS 측정 시각 (ISO 8601 또는 epoch 문자열)")
     consecutive_arrival_count: Optional[int] = Field(0, description="현재 목표 웨이포인트 2.5m 이내 연속 관측 횟수 (도착 확정 debounce용)")
     current_waypoint_seq: Optional[int] = Field(None, description="현재 진행 목표 웨이포인트 순번")
+    fast_mode: Optional[bool] = Field(False, description="실시간 고속 촬영 가이드 모드 (사전 AI 분석+CV+센서 즉시 응답)")
 
 class AnalyzeResponse(BaseModel):
     project_id: int

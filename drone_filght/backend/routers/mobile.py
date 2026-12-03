@@ -188,6 +188,7 @@ def analyze_frame(
         current_user=target_user,
         user_id=eff_user_id,
         save_to_db=req.save_result if req.save_result is not None else True,
+        fast_mode=bool(req.fast_mode),
         db=db
     )
 
@@ -707,22 +708,22 @@ def analyze_location_asset_keyframes(
     }},
     {{
       "step": 2,
-      "phase": "AI 구도 전개 이동",
-      "duration_sec": 5,
-      "target_yaw_offset_deg": 15.0,
-      "target_pitch_offset_deg": 0.0,
-      "target_x": 0.25,
-      "target_y": 0.0,
-      "instruction": "사진에 보이는 시야 범위 안에서 천천히 목표 방향으로 카메라를 전개하세요."
+      "phase": "시네마틱 구도 전개",
+      "duration_sec": 4,
+      "target_yaw_offset_deg": 24.0,
+      "target_pitch_offset_deg": 4.0,
+      "target_x": 0.28,
+      "target_y": -0.05,
+      "instruction": "사진 시야 범위 안에서 오른쪽(+24°)으로 시원하게 패닝하며 구도를 전개하세요."
     }},
     {{
       "step": 3,
       "phase": "마무리 구도 안착",
       "duration_sec": 3,
-      "target_yaw_offset_deg": 20.0,
-      "target_pitch_offset_deg": 2.0,
-      "target_x": 0.30,
-      "target_y": -0.05,
+      "target_yaw_offset_deg": 34.0,
+      "target_pitch_offset_deg": 6.0,
+      "target_x": 0.32,
+      "target_y": -0.08,
       "instruction": "최종 추천 구도에서 3초간 안정적으로 마무리 촬영하세요."
     }}
   ],
@@ -974,38 +975,38 @@ def analyze_location_asset_keyframes(
 
     top_tech_id = tech_rec.get("recommended_technique", "FORWARD")
 
-    # 8-1. 업로드 사진 시야 범위 내 3단계 구도 전개 동선(guided_motion_steps) 검증 및 생성
+    # 8-1. 업로드 사진 시야 범위 내 시네마틱 3단계 구도 전개 동선(guided_motion_steps) 검증 및 생성
     def _build_default_inframe_steps(tech_id: str, tx: float, ty: float, subj_label: str, c_label: str):
         t = str(tech_id or "FORWARD").upper()
         if t == "LATERAL":
             return [
-                {"step": 1, "phase": "스타트 구도 안착", "duration_sec": 2, "target_yaw_offset_deg": 0.0, "target_pitch_offset_deg": 0.0, "target_x": round(max(-0.25, min(0.25, tx)), 2), "target_y": round(ty, 2), "instruction": f"사진 속 '{subj_label}'을 스타트 구도에 맞추고 2초간 수평을 유지하세요."},
-                {"step": 2, "phase": "측면 구도 전개", "duration_sec": 5, "target_yaw_offset_deg": 14.0, "target_pitch_offset_deg": 0.0, "target_x": 0.28, "target_y": round(ty, 2), "instruction": "사진 시야 범위 안에서 오른쪽으로 천천히 14° 이동·패닝하며 삼분할 여백을 전개하세요."},
-                {"step": 3, "phase": "마무리 구도 안착", "duration_sec": 3, "target_yaw_offset_deg": 18.0, "target_pitch_offset_deg": 0.0, "target_x": 0.30, "target_y": round(ty, 2), "instruction": f"최종 '{c_label}' 균형점에서 3초간 안정적으로 마무리 촬영하세요."}
+                {"step": 1, "phase": "스타트 구도 안착", "duration_sec": 2, "target_yaw_offset_deg": 0.0, "target_pitch_offset_deg": 0.0, "target_x": round(max(-0.25, min(0.25, tx)), 2), "target_y": round(ty, 2), "instruction": f"사진 속 '{subj_label}'을 스타트 구도에 맞추고 2초간 수평을 고정하세요."},
+                {"step": 2, "phase": "측면 시네마틱 전개", "duration_sec": 4, "target_yaw_offset_deg": 22.0, "target_pitch_offset_deg": 0.0, "target_x": 0.28, "target_y": round(ty, 2), "instruction": "초록 우측 화살표(→)를 따라 오른쪽으로 +22° 부드럽게 패닝하며 삼분할 여백을 넓히세요."},
+                {"step": 3, "phase": "마무리 구도 안착", "duration_sec": 3, "target_yaw_offset_deg": 34.0, "target_pitch_offset_deg": 0.0, "target_x": 0.33, "target_y": round(ty, 2), "instruction": f"우측 +34° 최종 '{c_label}' 균형점에서 3초간 흔들림 없이 마무리하세요."}
             ]
         elif t == "DIAGONAL_REVEAL":
             return [
-                {"step": 1, "phase": "전경 스타트 안착", "duration_sec": 2, "target_yaw_offset_deg": 0.0, "target_pitch_offset_deg": 0.0, "target_x": -0.18, "target_y": 0.10, "instruction": "사진 속 전경 요소를 좌측 하단에 두고 2초간 스타트 수평을 맞추세요."},
-                {"step": 2, "phase": "대각선 리빌 전개", "duration_sec": 5, "target_yaw_offset_deg": 15.0, "target_pitch_offset_deg": 5.0, "target_x": 0.18, "target_y": -0.08, "instruction": "오른쪽 위 대각선(+15°, 틸트업 +5°)으로 천천히 전개하며 사진 속 주 피사체를 드러내세요."},
-                {"step": 3, "phase": "리빌 피니시 안착", "duration_sec": 3, "target_yaw_offset_deg": 20.0, "target_pitch_offset_deg": 6.0, "target_x": 0.25, "target_y": -0.10, "instruction": "드러난 주 피사체와 배경의 대각선 구도를 3초간 안정적으로 유지하며 마무리하세요."}
+                {"step": 1, "phase": "전경 스타트 안착", "duration_sec": 2, "target_yaw_offset_deg": 0.0, "target_pitch_offset_deg": 0.0, "target_x": -0.22, "target_y": 0.14, "instruction": "사진 속 전경 요소를 좌측 하단에 두고 2초간 스타트 수평을 맞추세요."},
+                {"step": 2, "phase": "대각선 리빌 상승", "duration_sec": 4, "target_yaw_offset_deg": 20.0, "target_pitch_offset_deg": 8.0, "target_x": 0.18, "target_y": -0.10, "instruction": "초록 화살표(→↑)를 따라 오른쪽 위 대각선(+20°, 틸트업 +8°)으로 시원하게 리빌하세요."},
+                {"step": 3, "phase": "리빌 피니시 안착", "duration_sec": 3, "target_yaw_offset_deg": 30.0, "target_pitch_offset_deg": 12.0, "target_x": 0.30, "target_y": -0.15, "instruction": "드러난 주 피사체와 배경의 대각선 구도(+30°, +12°)를 3초간 유지하며 마무리하세요."}
             ]
         elif t == "PANORAMA":
             return [
-                {"step": 1, "phase": "좌측 풍경 시작", "duration_sec": 2, "target_yaw_offset_deg": 0.0, "target_pitch_offset_deg": 0.0, "target_x": -0.20, "target_y": round(ty, 2), "instruction": "사진 속 풍경의 좌측 기준점에 수평선을 반듯하게 맞추고 2초간 고정하세요."},
-                {"step": 2, "phase": "수평 파노라마 전개", "duration_sec": 6, "target_yaw_offset_deg": 18.0, "target_pitch_offset_deg": 0.0, "target_x": 0.15, "target_y": round(ty, 2), "instruction": "수평을 유지한 채 오른쪽으로 천천히 18° 패닝하며 사진에 담긴 넓은 풍경을 연결하세요."},
-                {"step": 3, "phase": "풍경 마무리 안착", "duration_sec": 3, "target_yaw_offset_deg": 24.0, "target_pitch_offset_deg": 0.0, "target_x": 0.25, "target_y": round(ty, 2), "instruction": "우측 여백 균형 지점에서 3초간 정지하여 시원한 풍경 샷을 완성하세요."}
+                {"step": 1, "phase": "좌측 풍경 시작", "duration_sec": 2, "target_yaw_offset_deg": 0.0, "target_pitch_offset_deg": 0.0, "target_x": -0.25, "target_y": round(ty, 2), "instruction": "사진 속 풍경의 좌측 기준점에 수평선을 반듯하게 맞추고 2초간 고정하세요."},
+                {"step": 2, "phase": "와이드 파노라마 전개", "duration_sec": 5, "target_yaw_offset_deg": 25.0, "target_pitch_offset_deg": 0.0, "target_x": 0.15, "target_y": round(ty, 2), "instruction": "초록 우측 화살표(→)를 따라 수평을 유지하며 오른쪽으로 +25° 시원하게 패닝하세요."},
+                {"step": 3, "phase": "풍경 마무리 안착", "duration_sec": 3, "target_yaw_offset_deg": 38.0, "target_pitch_offset_deg": 0.0, "target_x": 0.30, "target_y": round(ty, 2), "instruction": "우측 +38° 파노라마 끝 지점에서 3초간 정지하여 광활한 풍경 샷을 완성하세요."}
             ]
         elif t == "ORBIT":
             return [
                 {"step": 1, "phase": "피사체 중앙 고정", "duration_sec": 2, "target_yaw_offset_deg": 0.0, "target_pitch_offset_deg": 0.0, "target_x": 0.0, "target_y": 0.0, "instruction": f"사진 속 '{subj_label}'을 정중앙에 고정하고 2초간 수평을 맞추세요."},
-                {"step": 2, "phase": "완만한 호 선회", "duration_sec": 5, "target_yaw_offset_deg": -15.0, "target_pitch_offset_deg": 0.0, "target_x": 0.0, "target_y": 0.0, "instruction": "피사체를 화면 중앙에 유지한 채 왼쪽 방향으로 천천히 15° 선회하며 입체감을 담으세요."},
-                {"step": 3, "phase": "선회 마무리 안착", "duration_sec": 3, "target_yaw_offset_deg": -22.0, "target_pitch_offset_deg": 0.0, "target_x": 0.0, "target_y": 0.0, "instruction": "피사체 중앙 균형을 유지하며 3초간 안정적으로 마무리 촬영하세요."}
+                {"step": 2, "phase": "시네마틱 호 선회", "duration_sec": 4, "target_yaw_offset_deg": -22.0, "target_pitch_offset_deg": 0.0, "target_x": 0.0, "target_y": 0.0, "instruction": "초록 좌측 화살표(←)를 따라 피사체를 중앙에 유지하며 왼쪽으로 -22° 선회하세요."},
+                {"step": 3, "phase": "선회 마무리 안착", "duration_sec": 3, "target_yaw_offset_deg": -34.0, "target_pitch_offset_deg": 0.0, "target_x": 0.0, "target_y": 0.0, "instruction": "좌측 -34° 지점에서 피사체 중앙 균형을 유지하며 3초간 안정적으로 마무리하세요."}
             ]
         else:  # FORWARD
             return [
                 {"step": 1, "phase": "스타트 구도 안착", "duration_sec": 2, "target_yaw_offset_deg": 0.0, "target_pitch_offset_deg": 0.0, "target_x": round(tx, 2), "target_y": round(ty, 2), "instruction": f"사진 속 '{subj_label}'을 프레임 중심에 맞추고 2초간 수평을 유지하세요."},
-                {"step": 2, "phase": "직선 접근 & 틸트 전개", "duration_sec": 5, "target_yaw_offset_deg": 0.0, "target_pitch_offset_deg": 4.0, "target_x": round(tx, 2), "target_y": round(max(-0.25, ty - 0.08), 2), "instruction": "좌우 방향을 흔들리지 않게 유지하며 천천히 전진하고 살짝 틸트업(+4°)해 웅장함을 강조하세요."},
-                {"step": 3, "phase": "피사체 클로즈업 안착", "duration_sec": 3, "target_yaw_offset_deg": 0.0, "target_pitch_offset_deg": 6.0, "target_x": round(tx, 2), "target_y": round(max(-0.25, ty - 0.10), 2), "instruction": f"최종 '{c_label}' 프레임을 3초간 흔들림 없이 유지하며 촬영을 마무리하세요."}
+                {"step": 2, "phase": "직선 접근 & 틸트업", "duration_sec": 4, "target_yaw_offset_deg": 0.0, "target_pitch_offset_deg": 8.0, "target_x": round(tx, 2), "target_y": round(max(-0.28, ty - 0.12), 2), "instruction": "초록 위쪽 화살표(↑)를 따라 천천히 전진하며 +8° 틸트업해 웅장한 시야를 여세요."},
+                {"step": 3, "phase": "피사체 리빌 안착", "duration_sec": 3, "target_yaw_offset_deg": 0.0, "target_pitch_offset_deg": 13.0, "target_x": round(tx, 2), "target_y": round(max(-0.30, ty - 0.16), 2), "instruction": f"+13° 최종 '{c_label}' 앵글을 3초간 흔들림 없이 유지하며 촬영을 마무리하세요."}
             ]
 
     raw_steps = raw_parsed.get("guided_motion_steps")
@@ -1017,11 +1018,11 @@ def analyze_location_asset_keyframes(
                     "step": idx_s + 1,
                     "phase": str(st.get("phase") or f"{idx_s + 1}단계 구도 전개").strip(),
                     "duration_sec": int(_clamp(st.get("duration_sec"), 2, 8, 4)),
-                    "target_yaw_offset_deg": round(_clamp(st.get("target_yaw_offset_deg"), -25.0, 25.0, 0.0), 1),
-                    "target_pitch_offset_deg": round(_clamp(st.get("target_pitch_offset_deg"), -10.0, 10.0, 0.0), 1),
+                    "target_yaw_offset_deg": round(_clamp(st.get("target_yaw_offset_deg"), -38.0, 38.0, 0.0), 1),
+                    "target_pitch_offset_deg": round(_clamp(st.get("target_pitch_offset_deg"), -15.0, 15.0, 0.0), 1),
                     "target_x": round(_clamp(st.get("target_x"), -0.35, 0.35, target_x), 2),
                     "target_y": round(_clamp(st.get("target_y"), -0.35, 0.35, target_y), 2),
-                    "instruction": str(st.get("instruction") or "수평을 유지하며 AI 안내 방향을 천천히 따라가세요.").strip()
+                    "instruction": str(st.get("instruction") or "초록 화살표 방향을 따라 부드럽게 카메라를 이동하세요.").strip()
                 })
     if len(validated_motion_steps) < 2:
         validated_motion_steps = _build_default_inframe_steps(top_tech_id, target_x, target_y, name_val, comp_name)

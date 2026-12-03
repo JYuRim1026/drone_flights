@@ -769,6 +769,7 @@ class AIService:
         current_user: Optional[User] = None,
         user_id: Optional[int] = None,
         save_to_db: bool = True,
+        fast_mode: bool = False,
         db: Optional[Session] = None,
         rec_waypoints: Optional[List[Dict[str, Any]]] = None
     ) -> AnalyzeResponse:
@@ -1262,8 +1263,8 @@ class AIService:
         gemini_parsed: Optional[Dict[str, Any]] = None
         is_semantic_recognized = False
 
-        # Google Gemini Multimodal Vision API 시도
-        if image_base64 and getattr(settings, "GEMINI_API_KEY", ""):
+        # Google Gemini Multimodal Vision API 시도 (fast_mode=True 실시간 추적 시 사전 분석+초고속 CV로 즉시 응답)
+        if image_base64 and getattr(settings, "GEMINI_API_KEY", "") and not fast_mode:
             tech_str = ", ".join(project_data.get("desired_techniques", [])) if project_data.get("desired_techniques") else (user_pref_data.get("top_technique") or purpose)
             prompt = f"""
 당신은 항공촬영 및 시네마토그래피 전문 AI 감독입니다.
