@@ -414,9 +414,13 @@ def _rule_based_flight_approval_response(user_query, conversation_history, app_i
         }
         return prompts.get(nxt, "이어서 비행 정보를 알려주시겠어요?")
 
+    before_cnt, before_missing, _ = _calc_progress()
+    current_expected = before_missing[0] if before_missing else None
+    before_snapshot = json.dumps(app_info, ensure_ascii=False, sort_keys=True)
+
     # 1. General Question Check
     is_general = any(k in q for k in ["풍속", "바람", "기상", "비행 중지", "멈추", "과태료", "벌금", "수리", "고장", "자격증", "어려워", "괜찮아", "규정", "법률"])
-    has_specific_data = any(k in q for k in ["캠퍼스", "서울", "미터", "m", "시", "날릴", "비행할", "촬영", "카메라", "내일", "금요일", "시계비행", "야간비행", "레저", "반경", "동일"])
+    has_specific_data = any(k in q for k in ["캠퍼스", "서울", "미터", "m", "시", "날릴", "비행할", "촬영", "카메라", "내일", "오늘", "모레", "요일", "주 뒤", "주 후", "일 뒤", "시계비행", "야간비행", "레저", "반경", "동일"])
 
     if is_general and not has_specific_data:
         ans_short = "풍속과 기상에 따른 비행 가능 여부는 기체 성능과 공역 규정에 따라 달라져요. 1번 탭에서 해당 장소의 기상청 실시간 정보와 공역을 함께 확인하실 수 있어요."
@@ -431,7 +435,7 @@ def _rule_based_flight_approval_response(user_query, conversation_history, app_i
             "needs_date_confirmation": False
         }
 
-    # 2. Location extraction
+    # 2. Location extraction (장소가 아직 없거나 명시적으로 장소 변경 언급 시에만 실행)
     if ("한양대" in q or "한양대학교" in q) and not ("서울" in q or "erica" in q_lower or "에리카" in q):
         app_info["flight_location"]["name"] = "한양대학교"
         _, missing, rate = _calc_progress()
@@ -459,7 +463,7 @@ def _rule_based_flight_approval_response(user_query, conversation_history, app_i
             "latitude": 37.2982,
             "longitude": 126.8340
         })
-    elif not app_info["flight_location"].get("name") or any(k in q for k in ["에서", "주소", "장소", "공원", "해수욕장", "학교"]):
+    elif not app_info["flight_location"].get("name") or any(k in q for k in ["장소 변경", "주소 변경", "장소는", "비행구역은"]):
         clean_cand = re.sub(r"(에서|드론을?|날릴래|날릴\s*거야|비행할\s*예정|비행장소|비행구역)", "", q).strip()
         if clean_cand and not any(k in q for k in ["동일", "시계비행", "야간비행", "레저", "카메라", "촬영장비", "반경", "고도"]):
             from backend.services.geocoding_service import resolve_location
@@ -472,59 +476,131 @@ def _rule_based_flight_approval_response(user_query, conversation_history, app_i
             elif not app_info["flight_location"].get("name") and len(clean_cand) >= 2:
                 app_info["flight_location"]["name"] = clean_cand
 
-    # 3. Flight period (date + optional time)
+    # 3. Flight period (한국어 날짜·요일·N주뒤·M월D일 + 시간 범위 완벽 파싱)
     today = datetime.now(ZoneInfo("Asia/Seoul")).date()
+    weekday_map = {"월": 0, "화": 1, "수": 2, "목": 3, "금": 4, "토": 5, "일": 6}
     parsed_date = None
-    if "다다음 주 금요일" in q or "다다음주 금요일" in q:
-        d_fri = (4 - today.weekday()) % 7 or 7
-        parsed_date = (today + timedelta(days=d_fri + 7)).isoformat()
-    elif "다음 주 금요일" in q or "다음주 금요일" in q:
-        d_fri = (4 - today.weekday()) % 7 or 7
-        parsed_date = (today + timedelta(days=d_fri)).isoformat()
-    elif "이번 주말" in q:
-        d_sat = (5 - today.weekday()) % 7
-        parsed_date = f"{(today + timedelta(days=d_sat)).isoformat()} ~ {(today + timedelta(days=d_sat + 1)).isoformat()}"
-    elif "내일" in q:
-        parsed_date = (today + timedelta(days=1)).isoformat()
+
+    dm_range = re.search(r"(\d{4}-\d{2}-\d{2})\s*(?:[~-]|부터)\s*(\d{4}-\d{2}-\d{2})", q)
+    dm_single = re.search(r"\d{4}-\d{2}-\d{2}", q)
+    md_range = re.search(r"(\d{1,2})\s*월\s*(\d{1,2})\s*일\s*(?:[~-]|부터)\s*(?:(\d{1,2})\s*월\s*)?(\d{1,2})\s*일", q)
+    md_single = re.search(r"(\d{1,2})\s*월\s*(\d{1,2})\s*일", q)
+    rel_week_day = re.search(r"(이번|다음|다다음|다다다음)\s*주\s*(월|화|수|목|금|토|일)(?:요일)?", q)
+    rel_week_weekend = re.search(r"(이번|다음|다다음)\s*주말", q)
+    n_weeks_later = re.search(r"(\d+)\s*주\s*(?:뒤|후|있다가)(?:\s*(월|화|수|목|금|토|일)(?:요일)?)?", q)
+    n_days_later = re.search(r"(\d+)\s*일\s*(?:뒤|후|있다가)", q)
+    standalone_day = re.search(r"(월|화|수|목|금|토|일)요일", q)
+
+    if dm_range:
+        parsed_date = f"{dm_range.group(1)} ~ {dm_range.group(2)}"
+    elif dm_single:
+        parsed_date = dm_single.group(0)
+    elif md_range:
+        m1, d1, m2, d2 = int(md_range.group(1)), int(md_range.group(2)), int(md_range.group(3) or md_range.group(1)), int(md_range.group(4))
+        try:
+            y1 = today.year + (1 if (m1, d1) < (today.month, today.day) else 0)
+            y2 = y1 + (1 if (m2, d2) < (m1, d1) else 0)
+            parsed_date = f"{datetime(y1, m1, d1).date().isoformat()} ~ {datetime(y2, m2, d2).date().isoformat()}"
+        except ValueError:
+            parsed_date = None
+    elif md_single:
+        m1, d1 = int(md_single.group(1)), int(md_single.group(2))
+        try:
+            y1 = today.year + (1 if (m1, d1) < (today.month, today.day) else 0)
+            parsed_date = datetime(y1, m1, d1).date().isoformat()
+        except ValueError:
+            parsed_date = None
+    elif rel_week_day:
+        wk_word, day_char = rel_week_day.groups()
+        week_offsets = {"이번": 0, "다음": 7, "다다음": 14, "다다다음": 21}
+        monday = today - timedelta(days=today.weekday())
+        target_d = monday + timedelta(days=week_offsets[wk_word] + weekday_map[day_char])
+        parsed_date = target_d.isoformat()
+    elif rel_week_weekend:
+        wk_word = rel_week_weekend.group(1)
+        week_offsets = {"이번": 0, "다음": 7, "다다음": 14}
+        monday = today - timedelta(days=today.weekday())
+        sat = monday + timedelta(days=week_offsets[wk_word] + 5)
+        sun = sat + timedelta(days=1)
+        parsed_date = f"{sat.isoformat()} ~ {sun.isoformat()}"
+    elif n_weeks_later:
+        num_w = int(n_weeks_later.group(1))
+        day_char = n_weeks_later.group(2)
+        if day_char:
+            monday = today - timedelta(days=today.weekday())
+            target_d = monday + timedelta(days=7 * num_w + weekday_map[day_char])
+        else:
+            target_d = today + timedelta(days=7 * num_w)
+        parsed_date = target_d.isoformat()
+    elif n_days_later:
+        parsed_date = (today + timedelta(days=int(n_days_later.group(1)))).isoformat()
+    elif "글피" in q:
+        parsed_date = (today + timedelta(days=3)).isoformat()
     elif "모레" in q:
         parsed_date = (today + timedelta(days=2)).isoformat()
+    elif "내일" in q:
+        parsed_date = (today + timedelta(days=1)).isoformat()
     elif "오늘" in q:
         parsed_date = today.isoformat()
-    else:
-        dm_range = re.search(r"(\d{4}-\d{2}-\d{2})\s*[~-]\s*(\d{4}-\d{2}-\d{2})", q)
-        dm_single = re.search(r"\d{4}-\d{2}-\d{2}", q)
-        if dm_range:
-            parsed_date = f"{dm_range.group(1)} ~ {dm_range.group(2)}"
-        elif dm_single:
-            parsed_date = dm_single.group(0)
+    elif standalone_day:
+        target_wd = weekday_map[standalone_day.group(1)]
+        delta = (target_wd - today.weekday()) % 7
+        if delta == 0:
+            delta = 7
+        parsed_date = (today + timedelta(days=delta)).isoformat()
 
-    tm = re.search(r"(오전|오후|새벽|아침|저녁|밤)?\s*(\d{1,2})시(?:\s*(\d{1,2})분)?(?:\s*[~-]\s*(?:오전|오후)?\s*(\d{1,2})시)?", q)
+    # 시간 범위 파싱 ('오후 2시부터 3시까지', '오후 2시~4시', '14:00~16:00', '오전 10시 30분')
     parsed_time = None
-    if tm:
-        ap, h1, m1, h2 = tm.groups()
-        hi = int(h1)
-        mi = int(m1) if m1 else 0
-        if ap in ["오후", "저녁", "밤"] and hi < 12:
-            hi += 12
-        elif ap is None and 1 <= hi <= 6:
-            hi += 12
-        if h2:
-            h2i = int(h2)
-            if ap in ["오후", "저녁", "밤"] and h2i < 12:
-                h2i += 12
-            parsed_time = f"{hi:02d}:{mi:02d}~{h2i:02d}:00"
-        else:
-            parsed_time = f"{hi:02d}:{mi:02d}"
+    tm_colon_range = re.search(r"(\d{1,2}):(\d{2})\s*(?:[~-]|부터)\s*(\d{1,2}):(\d{2})", q)
+    tm_kr = re.search(
+        r"(오전|오후|새벽|아침|저녁|밤)?\s*(\d{1,2})\s*시(?:\s*(\d{1,2})\s*분)?(?:\s*(?:[~-]|부터)\s*(오전|오후|새벽|아침|저녁|밤)?\s*(\d{1,2})\s*시(?:\s*(\d{1,2})\s*분)?(?:\s*까지)?)?",
+        q
+    )
+    if tm_colon_range:
+        h1, m1, h2, m2 = map(int, tm_colon_range.groups())
+        if 0 <= h1 <= 23 and 0 <= h2 <= 23:
+            parsed_time = f"{h1:02d}:{m1:02d}~{h2:02d}:{m2:02d}"
+    elif tm_kr:
+        ap1, h1_s, m1_s, ap2, h2_s, m2_s = tm_kr.groups()
+        h1 = int(h1_s)
+        m1 = int(m1_s) if m1_s else 0
+        if ap1 in ["오후", "저녁", "밤"] and h1 < 12:
+            h1 += 12
+        elif ap1 in ["오전", "새벽", "아침"] and h1 == 12:
+            h1 = 0
+        elif ap1 is None and 1 <= h1 <= 6:
+            h1 += 12
+        if h2_s:
+            h2 = int(h2_s)
+            m2 = int(m2_s) if m2_s else 0
+            eff_ap2 = ap2 or ap1
+            if eff_ap2 in ["오후", "저녁", "밤"] and h2 < 12:
+                h2 += 12
+            elif eff_ap2 is None and h2 <= h1 and h2 < 12:
+                h2 += 12
+            if 0 <= h1 <= 23 and 0 <= h2 <= 23:
+                parsed_time = f"{h1:02d}:{m1:02d}~{h2:02d}:{m2:02d}"
+        elif 0 <= h1 <= 23:
+            parsed_time = f"{h1:02d}:{m1:02d}"
+    else:
+        tm_colon_single = re.search(r"(\d{1,2}):(\d{2})", q)
+        if tm_colon_single:
+            h1, m1 = map(int, tm_colon_single.groups())
+            if 0 <= h1 <= 23 and 0 <= m1 <= 59:
+                parsed_time = f"{h1:02d}:{m1:02d}"
 
-    if parsed_date and not app_info["flight_period"]:
-        app_info["flight_period"] = f"{parsed_date} ({parsed_time})" if parsed_time else parsed_date
-    elif parsed_date and any(k in q for k in ["촬영기간", "촬영 기간", "촬영은"]):
-        app_info["photo_period"] = parsed_date
+    if parsed_date:
+        if current_expected == "photo_period" or any(k in q for k in ["촬영기간", "촬영 기간", "촬영은"]):
+            app_info["photo_period"] = f"{parsed_date} ({parsed_time})" if parsed_time else parsed_date
+        elif not app_info["flight_period"] or current_expected == "flight_period" or any(k in q for k in ["변경", "수정", "바꿔"]):
+            app_info["flight_period"] = f"{parsed_date} ({parsed_time})" if parsed_time else parsed_date
+    elif parsed_time and current_expected == "flight_period":
+        app_info["flight_period"] = f"{today.isoformat()} ({parsed_time})"
 
     # 4. Photo period
-    if any(k in q for k in ["비행기간과 동일", "동일", "같아요", "같은 날짜", "비행이랑 같"]):
+    if any(k in q for k in ["비행기간과 동일", "동일", "같아요", "같은 날짜", "비행이랑 같", "똑같"]):
         app_info["photo_period"] = f"비행기간과 동일 ({app_info['flight_period']})" if app_info["flight_period"] else "비행기간과 동일"
-    elif any(k in q for k in ["촬영 없음", "촬영 안", "촬영없음", "촬영하지 않"]):
+    elif any(k in q for k in ["촬영 없음", "촬영 안", "촬영없음", "촬영하지 않", "비행만"]):
         app_info["photo_period"] = "촬영 없음"
         if not app_info["camera_equipment"]:
             app_info["camera_equipment"] = "촬영장비 없음"
@@ -532,17 +608,19 @@ def _rule_based_flight_approval_response(user_query, conversation_history, app_i
     # 5. Purpose
     if any(k in q for k in ["레저", "취미", "연습"]):
         app_info["flight_purpose"] = "레저비행"
-    elif any(k in q for k in ["항공촬영", "풍경", "경관", "영상 촬영", "사진 촬영", "홍보"]):
+    elif any(k in q for k in ["항공촬영", "풍경", "경관", "영상 촬영", "사진 촬영", "홍보", "유튜브", "브이로그"]):
         app_info["flight_purpose"] = "항공촬영 (경관·홍보 영상)"
     elif any(k in q for k in ["교육", "연구", "캡스톤", "학술", "과제", "수업"]):
         app_info["flight_purpose"] = "교육·연구 (학술·프로젝트)"
     elif any(k in q for k in ["점검", "시설물", "안전 점검", "측량"]):
         app_info["flight_purpose"] = "시설물 안전점검"
+    elif current_expected == "flight_purpose" and len(q) >= 2:
+        app_info["flight_purpose"] = q
 
     # 6. Flight method
     if any(k in q for k in ["시계비행", "vlos", "주간 육안", "육안"]):
         app_info["flight_method"] = "시계비행 (VLOS)"
-    elif any(k in q for k in ["야간비행", "야간 비행", "밤 비행"]):
+    elif any(k in q for k in ["야간비행", "야간 비행", "밤 비행", "야간"]):
         app_info["flight_method"] = "야간비행 (특별비행승인 필요)"
     elif any(k in q for k in ["가시권외", "bvlos", "비가시권"]):
         app_info["flight_method"] = "가시권외 비행 (BVLOS)"
@@ -550,25 +628,35 @@ def _rule_based_flight_approval_response(user_query, conversation_history, app_i
     # 7. Camera equipment
     if any(k in q for k in ["촬영장비 없음", "장비 없음", "카메라 없음", "카메라 없어"]):
         app_info["camera_equipment"] = "촬영장비 없음"
-    elif any(k in q for k in ["카메라", "고프로", "gopro", "짐벌", "4k", "6k", "내장", "장착"]):
+    elif any(k in q for k in ["카메라", "고프로", "gopro", "짐벌", "4k", "6k", "내장", "장착"]) or (current_expected == "camera_equipment" and len(q) >= 2):
         app_info["camera_equipment"] = q
 
     # 8. Radius & Altitude
     rad_m = re.search(r"반경\s*(\d+)\s*(?:m|미터)?", q, re.I)
     if rad_m:
         app_info["flight_radius"] = int(rad_m.group(1))
-    alt_m = re.search(r"(?:고도\s*)?(\d+)\s*(?:m|미터)", q, re.I)
-    if alt_m:
-        # 반경 숫자와 겹치지 않게 고도 우선 추출
-        alt_explicit = re.search(r"고도\s*(\d+)\s*(?:m|미터)?", q, re.I)
-        if alt_explicit:
-            app_info["flight_altitude"] = int(alt_explicit.group(1))
-        elif not rad_m:
-            app_info["flight_altitude"] = int(alt_m.group(1))
+    alt_explicit = re.search(r"고도\s*(\d+)\s*(?:m|미터)?", q, re.I)
+    alt_m = re.search(r"(\d+)\s*(?:m|미터)", q, re.I)
+    if alt_explicit:
+        app_info["flight_altitude"] = int(alt_explicit.group(1))
         if app_info["flight_radius"] is None:
             app_info["flight_radius"] = 500
+    elif alt_m and not rad_m:
+        app_info["flight_altitude"] = int(alt_m.group(1))
+        if app_info["flight_radius"] is None:
+            app_info["flight_radius"] = 500
+    elif current_expected == "flight_altitude":
+        nums = re.findall(r"\d+", q)
+        if len(nums) >= 2:
+            app_info["flight_radius"] = int(nums[0])
+            app_info["flight_altitude"] = int(nums[1])
+        elif len(nums) == 1:
+            app_info["flight_altitude"] = int(nums[0])
+            if app_info["flight_radius"] is None:
+                app_info["flight_radius"] = 500
 
     filled_count, missing, comp_rate = _calc_progress()
+    changed = (json.dumps(app_info, ensure_ascii=False, sort_keys=True) != before_snapshot)
 
     if comp_rate == 100:
         msg = (
@@ -583,8 +671,24 @@ def _rule_based_flight_approval_response(user_query, conversation_history, app_i
             f"오른쪽 **[신청서 미리보기 (새 탭)]**을 누르시면 4번 탭 등록 기체 정보와 함께 완성된 드론원스톱 신청서를 한눈에 확인하실 수 있습니다!"
         )
         intent = "complete"
+    elif changed:
+        label_map = {
+            "flight_location": ("비행구역", app_info["flight_location"].get("name")),
+            "flight_period": ("비행기간", app_info.get("flight_period")),
+            "photo_period": ("촬영기간", app_info.get("photo_period")),
+            "flight_purpose": ("비행목적", app_info.get("flight_purpose")),
+            "flight_method": ("비행방식", app_info.get("flight_method")),
+            "camera_equipment": ("촬영장비", app_info.get("camera_equipment")),
+            "flight_altitude": ("반경 / 고도", f"반경 {app_info.get('flight_radius') or 500}m / 고도 {app_info.get('flight_altitude')}m")
+        }
+        confirmed_tag = ""
+        if current_expected and current_expected not in missing and current_expected in label_map:
+            lbl, val = label_map[current_expected]
+            confirmed_tag = f"**{lbl}: {val}**로 "
+        msg = f"{confirmed_tag}비행계획에 반영했어요! ✅\n\n{_next_question_prompt(missing)}"
+        intent = "collect_information"
     else:
-        msg = f"입력하신 정보를 비행계획에 반영했어요! ✅\n\n{_next_question_prompt(missing)}"
+        msg = f"말씀하신 내용에서 해당 항목을 정확히 파악하지 못했어요 😅\n\n{_next_question_prompt(missing)}"
         intent = "collect_information"
 
     return {
