@@ -72,7 +72,7 @@ body{margin:0;background:#080d16;color:#fff;font-family:system-ui,-apple-system,
 .chip-icon{font-size:13px}
 .chip-label{font-weight:700;color:#cbd5e1}
 .chip-value{font-family:monospace;color:#60a5fa;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.chip-value.live{color:#34d399}
+.chip-value.sensor-live{color:#34d399}
 .ios-sensor-btn{
   background:#1d4ed8;
   color:#fff;
@@ -111,7 +111,7 @@ body{margin:0;background:#080d16;color:#fff;font-family:system-ui,-apple-system,
 }
 
 /* 사용자 눈에 보이는 프레임: 중앙 80% 크기 (AI 캡처 영역과 1:1 일치) */
-.live{
+.stage .live{
   position:absolute;
   left:10%;
   top:10%;
@@ -128,7 +128,7 @@ body{margin:0;background:#080d16;color:#fff;font-family:system-ui,-apple-system,
 }
 
 /* 구도 일치 시 초록색 프레임 */
-.live.ready{
+.stage .live.ready{
   border-color:#16a36a;
   box-shadow:0 0 0 9999px rgba(8, 13, 22, 0.82), 0 0 22px rgba(22, 163, 106, 0.65);
 }
@@ -208,7 +208,7 @@ body{margin:0;background:#080d16;color:#fff;font-family:system-ui,-apple-system,
   transition:all 0.25s;
   z-index:4;
 }
-.live.ready .frame-badge{
+.stage .live.ready .frame-badge{
   background:#16a36a;
   color:#fff;
 }
@@ -306,7 +306,7 @@ body{margin:0;background:#080d16;color:#fff;font-family:system-ui,-apple-system,
   gap:5px;
   box-shadow:0 2px 8px rgba(0,0,0,0.5);
 }
-.live.ready .camera-aim-banner{
+.stage .live.ready .camera-aim-banner{
   background:rgba(6, 78, 59, 0.94);
   border-color:#10b981;
   color:#a7f3d0;
@@ -1184,7 +1184,7 @@ initProject();
 function startGpsTracking() {
   if (!navigator.geolocation) {
     valGps.textContent = 'GPS 미지원 브라우저';
-    valGps.classList.remove('live');
+    valGps.classList.remove('sensor-live');
     return;
   }
 
@@ -1202,12 +1202,12 @@ function startGpsTracking() {
 
       if (currentGps.lat !== null && currentGps.lng !== null) {
         valGps.textContent = `${currentGps.lat.toFixed(4)}°, ${currentGps.lng.toFixed(4)}° (±${currentGps.accuracy || 0}m)`;
-        valGps.classList.add('live');
+        valGps.classList.add('sensor-live');
         chipGps.classList.add('active');
       }
     },
     err => {
-      valGps.classList.remove('live');
+      valGps.classList.remove('sensor-live');
       if (err.code === 1) { // PERMISSION_DENIED
         valGps.textContent = '위치 권한 거부됨';
         showToast('스마트폰 위치(GPS) 권한이 비활성화되었습니다. 모바일 브라우저 권한을 허용하시면 실제 보행 동선(PHONE_GPS)이 함께 기록됩니다.', 'warning');
@@ -1325,7 +1325,7 @@ function handleOrientationEvent(e) {
   const pText = cameraOrientation.pitch !== null ? `틸트 ${cameraOrientation.pitch}°` : '틸트 -';
   valGyro.textContent = `${hText} | ${pText}`;
   if (cameraOrientation.pitch !== null || activeH !== null) {
-    valGyro.classList.add('live');
+    valGyro.classList.add('sensor-live');
     chipGyro.classList.add('active');
   }
 
@@ -4252,7 +4252,13 @@ document.getElementById('start').addEventListener('click', async () => {
     video.srcObject = stream;
     video.hidden = false;
     placeholder.hidden = true;
-    await video.play();
+    try {
+      await video.play();
+    } catch (playErr) {
+      console.warn('video.play() 재시도:', playErr);
+      video.muted = true;
+      await video.play();
+    }
 
     statusEl.textContent = '후면 카메라 연결됨 · 센서 수집 및 AI 구도 가이드 가동 중';
     
@@ -4268,11 +4274,15 @@ document.getElementById('start').addEventListener('click', async () => {
       requestAiSceneAnalysis(false);
     }, 600);
   } catch (e) {
-    statusEl.textContent = '카메라 연결 실패';
+    const reasonText = (e.name === 'NotAllowedError' || e.name === 'PermissionDeniedError')
+      ? '카메라 권한이 차단되었습니다 (브라우저 주소창 설정에서 허용 필요)'
+      : (e.message || e.name || '알 수 없는 오류');
+    statusEl.textContent = `카메라 연결 실패: ${reasonText}`;
+    updateCameraAimUI('error', `카메라 연결 실패: ${reasonText}`);
     if (e.name === 'NotAllowedError' || e.name === 'PermissionDeniedError') {
       showToast('브라우저 카메라 접근 권한이 차단되었습니다. 주소창의 자물쇠/설정 아이콘을 눌러 카메라 권한을 [허용]으로 변경한 후 다시 시도해 주세요.', 'error');
     } else {
-      showToast(`카메라 연결 오류: ${e.message}`, 'error');
+      showToast(`카메라 연결 오류: ${reasonText}`, 'error');
     }
   }
 });
@@ -4280,6 +4290,7 @@ document.getElementById('start').addEventListener('click', async () => {
 document.getElementById('stop').addEventListener('click', () => {
   releaseScreenWakeLock();
   if (isRecording) stopRecording();
+  stopGuidedShootingMotion(true);
   stopAiAutoTracking();
   if (stream) stream.getTracks().forEach(t => t.stop());
   stream = null;
@@ -4291,7 +4302,8 @@ document.getElementById('stop').addEventListener('click', () => {
   placeholder.hidden = false;
   liveFrame.classList.remove('ready');
   if (targetReticle) targetReticle.classList.remove('aligned');
-  frameBadge.textContent = 'AI 구도 탐색 중';
+  frameBadge.textContent = 'AI 구도 탐색 대기 중';
+  frameBadge.style.background = '';
   recordBtn.disabled = true;
   recordBtn.textContent = '● 촬영 시작 (구도 대기)';
   statusEl.textContent = '카메라 연결 전';
