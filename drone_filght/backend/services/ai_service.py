@@ -1533,11 +1533,11 @@ class AIService:
 
         if has_sensor_roll:
             effective_roll = float(current_roll)
-            is_level = abs(effective_roll) <= 4.0
+            is_level = abs(effective_roll) <= 7.0
             roll_status_available = True
         elif has_horizon_tilt:
             effective_roll = float(horizon_tilt)
-            is_level = abs(effective_roll) <= 4.0
+            is_level = abs(effective_roll) <= 7.0
             roll_status_available = True
         else:
             effective_roll = 0.0

@@ -569,7 +569,7 @@ class RegisteredDroneResponse(RegisteredDroneBase):
 # 스마트폰 센서 & 촬영 동선 (ShootingPath) 스키마
 # ==========================================
 class ShootingPathCreate(BaseModel):
-    project_id: int = Field(..., description="촬영 프로젝트 ID")
+    project_id: Optional[int] = Field(None, description="촬영 프로젝트 ID (URL 경로에서 자동 지정 가능)")
     shooting_number: Optional[int] = Field(None, description="동일 프로젝트 내 촬영 회차 (생략 시 자동 산출)")
     tracking_source: str = Field("PHONE_GPS", description="위치 수집 출처: PHONE_GPS, SIMULATION (확장: DRONE_GPS)")
     recommended_waypoints: Optional[List[Dict[str, Any]]] = Field(default_factory=list, description="권장 보행 촬영 동선")

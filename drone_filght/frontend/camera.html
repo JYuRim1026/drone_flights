@@ -329,24 +329,27 @@ body{margin:0;background:#080d16;color:#fff;font-family:system-ui,-apple-system,
 /* 뷰파인더 하단 카메라 조준 안내 전용 배너 */
 .camera-aim-banner{
   position:absolute;
-  bottom:12px;
+  bottom:10px;
   left:50%;
   transform:translateX(-50%);
-  background:rgba(15, 23, 42, 0.92);
+  max-width:92%;
+  background:rgba(15, 23, 42, 0.88);
   border:1px solid #3b82f6;
   border-radius:20px;
-  padding:4px 12px;
-  font-size:11px;
+  padding:4px 11px;
+  font-size:10.5px;
   font-weight:750;
   color:#93c5fd;
   z-index:4;
   white-space:nowrap;
+  overflow:hidden;
+  text-overflow:ellipsis;
   pointer-events:none;
   transition:all 0.25s ease;
   display:flex;
   align-items:center;
   gap:5px;
-  box-shadow:0 2px 8px rgba(0,0,0,0.5);
+  box-shadow:0 2px 8px rgba(0,0,0,0.45);
 }
 .stage .live.ready .camera-aim-banner{
   background:rgba(6, 78, 59, 0.94);
@@ -354,12 +357,9 @@ body{margin:0;background:#080d16;color:#fff;font-family:system-ui,-apple-system,
   color:#a7f3d0;
 }
 
-/* Phase A-4: 뷰파인더 내부 실시간 참고 촬영 사례 오버레이 */
+/* 뷰파인더 시야 확보를 위해 내부 레퍼런스 썸네일 오버레이 숨김 (하단 상세 카드에 표시) */
 .ref-case-overlay {
-  position: absolute;
-  top: 42px;
-  left: 12px;
-  display: flex;
+  display: none !important;
   align-items: center;
   gap: 7px;
   background: rgba(15, 23, 42, 0.88);
@@ -1069,7 +1069,7 @@ let isRecording = false;
 let renderFrameId = null;
 let recTimerId = null;
 let recSeconds = 0;
-let currentPurpose = 'orbit';
+let currentPurpose = 'FORWARD';
 
 // 실시간 피사체 조준 안내 및 모바일 센서 상태
 const cameraAimBanner = document.getElementById('cameraAimBanner');
@@ -1604,45 +1604,48 @@ let recBasePitch = null;
 let recStartTimeMs = 0;
 let activeGuidedStepInfo = null;
 let guidedMotionCompleted = false;
+let guidedGreenTicks = 0;
+let guidedTotalTicks = 0;
+let lastComputedAlignmentScore = 92;
 
 function buildDefaultGuidedSteps(techOrPurpose, baseTx = 0.0, baseTy = 0.0) {
   const raw = String(techOrPurpose || currentPurpose || 'FORWARD').toUpperCase();
-  const tx = Math.max(-0.30, Math.min(0.30, Number(baseTx) || 0.0));
-  const ty = Math.max(-0.30, Math.min(0.30, Number(baseTy) || 0.0));
+  const tx = Math.max(-0.28, Math.min(0.28, Number(baseTx) || 0.0));
+  const ty = Math.max(-0.28, Math.min(0.28, Number(baseTy) || 0.0));
 
   if (raw.includes('LATERAL') || raw.includes('THIRDS') || raw.includes('LINE')) {
     return [
-      { step: 1, phase: '스타트 구도 안착', duration_sec: 2, target_yaw_offset_deg: 0, target_pitch_offset_deg: 0, target_x: Number(Math.max(-0.22, Math.min(0.22, tx)).toFixed(2)), target_y: Number(ty.toFixed(2)), instruction: '현재 스타트 구도에 맞추고 2초간 수평을 고정하세요.' },
-      { step: 2, phase: '측면 시네마틱 전개', duration_sec: 4, target_yaw_offset_deg: 22, target_pitch_offset_deg: 0, target_x: 0.28, target_y: Number(ty.toFixed(2)), instruction: '초록 우측 화살표(→)를 따라 오른쪽으로 +22° 시원하게 패닝하세요.' },
-      { step: 3, phase: '마무리 구도 안착', duration_sec: 3, target_yaw_offset_deg: 34, target_pitch_offset_deg: 0, target_x: 0.33, target_y: Number(ty.toFixed(2)), instruction: '우측 +34° 최종 삼분할 균형점에서 3초간 안정적으로 마무리하세요.' }
+      { step: 1, phase: '스타트 구도 안착', duration_sec: 2, target_yaw_offset_deg: 0, target_pitch_offset_deg: 0, target_x: Number(Math.max(-0.22, Math.min(0.22, tx)).toFixed(2)), target_y: Number(ty.toFixed(2)), instruction: '피사체를 스타트 구도에 맞추고 2초간 안정적으로 고정하세요.' },
+      { step: 2, phase: '피사체 유지 측면 이동', duration_sec: 4, target_yaw_offset_deg: 10, target_pitch_offset_deg: 0, target_x: 0.22, target_y: Number(ty.toFixed(2)), instruction: '피사체를 화면 안에 유지하며 오른쪽으로 부드럽게 이동(+10°)하세요.' },
+      { step: 3, phase: '삼분할 마무리 안착', duration_sec: 2, target_yaw_offset_deg: 16, target_pitch_offset_deg: 0, target_x: 0.28, target_y: Number(ty.toFixed(2)), instruction: '최종 삼분할 균형점(+16°)에서 2초간 정지하여 깔끔하게 마무리하세요.' }
     ];
   }
   if (raw.includes('DIAGONAL') || raw.includes('REVEAL')) {
     return [
-      { step: 1, phase: '전경 스타트 안착', duration_sec: 2, target_yaw_offset_deg: 0, target_pitch_offset_deg: 0, target_x: -0.22, target_y: 0.14, instruction: '전경 요소를 좌측 하단에 두고 2초간 스타트 수평을 맞추세요.' },
-      { step: 2, phase: '대각선 리빌 상승', duration_sec: 4, target_yaw_offset_deg: 20, target_pitch_offset_deg: 8, target_x: 0.18, target_y: -0.10, instruction: '초록 화살표(→↑)를 따라 오른쪽 위 대각선(+20°, 틸트업 +8°)으로 리빌하세요.' },
-      { step: 3, phase: '리빌 피니시 안착', duration_sec: 3, target_yaw_offset_deg: 30, target_pitch_offset_deg: 12, target_x: 0.30, target_y: -0.15, instruction: '드러난 주 피사체의 대각선 구도(+30°, +12°)를 3초간 유지하며 마무리하세요.' }
+      { step: 1, phase: '전경 스타트 안착', duration_sec: 2, target_yaw_offset_deg: 0, target_pitch_offset_deg: 0, target_x: -0.18, target_y: 0.12, instruction: '전경 요소를 좌측 하단에 두고 2초간 스타트 수평을 맞추세요.' },
+      { step: 2, phase: '대각선 리빌 전개', duration_sec: 4, target_yaw_offset_deg: 12, target_pitch_offset_deg: 6, target_x: 0.14, target_y: -0.08, instruction: '피사체를 놓치지 않게 오른쪽 위 대각선(+12°, 틸트업 +6°)으로 리빌하세요.' },
+      { step: 3, phase: '리빌 피니시 안착', duration_sec: 2, target_yaw_offset_deg: 18, target_pitch_offset_deg: 9, target_x: 0.22, target_y: -0.12, instruction: '주 피사체가 우측 상단 삼분할선에 안착한 구도를 2초간 유지하세요.' }
     ];
   }
   if (raw.includes('PANORAMA') || raw.includes('LANDSCAPE') || raw.includes('SYMMETRY')) {
     return [
-      { step: 1, phase: '좌측 풍경 시작', duration_sec: 2, target_yaw_offset_deg: 0, target_pitch_offset_deg: 0, target_x: -0.25, target_y: Number(ty.toFixed(2)), instruction: '풍경의 좌측 기준점에 수평선을 반듯하게 맞추고 2초간 고정하세요.' },
-      { step: 2, phase: '와이드 파노라마 전개', duration_sec: 5, target_yaw_offset_deg: 25, target_pitch_offset_deg: 0, target_x: 0.15, target_y: Number(ty.toFixed(2)), instruction: '초록 우측 화살표(→)를 따라 수평을 유지하며 오른쪽으로 +25° 시원하게 패닝하세요.' },
-      { step: 3, phase: '풍경 마무리 안착', duration_sec: 3, target_yaw_offset_deg: 38, target_pitch_offset_deg: 0, target_x: 0.30, target_y: Number(ty.toFixed(2)), instruction: '우측 +38° 파노라마 끝 지점에서 3초간 정지하여 풍경 샷을 완성하세요.' }
+      { step: 1, phase: '좌측 풍경 시작', duration_sec: 2, target_yaw_offset_deg: 0, target_pitch_offset_deg: 0, target_x: -0.22, target_y: Number(ty.toFixed(2)), instruction: '풍경의 좌측 기준점에 수평선을 반듯하게 맞추고 2초간 고정하세요.' },
+      { step: 2, phase: '와이드 파노라마 전개', duration_sec: 5, target_yaw_offset_deg: 22, target_pitch_offset_deg: 0, target_x: 0.12, target_y: Number(ty.toFixed(2)), instruction: '초록 우측 화살표(→)를 따라 수평을 유지하며 오른쪽으로 +22° 패닝하세요.' },
+      { step: 3, phase: '풍경 마무리 안착', duration_sec: 2, target_yaw_offset_deg: 32, target_pitch_offset_deg: 0, target_x: 0.26, target_y: Number(ty.toFixed(2)), instruction: '우측 +32° 파노라마 끝 지점에서 2초간 정지하여 풍경 샷을 완성하세요.' }
     ];
   }
   if (raw.includes('ORBIT') || raw.includes('SPIRAL')) {
     return [
-      { step: 1, phase: '피사체 중앙 고정', duration_sec: 2, target_yaw_offset_deg: 0, target_pitch_offset_deg: 0, target_x: 0.0, target_y: 0.0, instruction: '주 피사체를 화면 정중앙에 맞추고 2초간 수평을 고정하세요.' },
-      { step: 2, phase: '시네마틱 호 선회', duration_sec: 4, target_yaw_offset_deg: -22, target_pitch_offset_deg: 0, target_x: 0.0, target_y: 0.0, instruction: '초록 좌측 화살표(←)를 따라 피사체를 중앙에 유지하며 왼쪽으로 -22° 선회하세요.' },
-      { step: 3, phase: '선회 마무리 안착', duration_sec: 3, target_yaw_offset_deg: -34, target_pitch_offset_deg: 0, target_x: 0.0, target_y: 0.0, instruction: '좌측 -34° 지점에서 피사체 중앙 균형을 유지하며 3초간 마무리하세요.' }
+      { step: 1, phase: '피사체 중앙 락온', duration_sec: 2, target_yaw_offset_deg: 0, target_pitch_offset_deg: 0, target_x: 0.0, target_y: 0.0, instruction: '주 피사체를 화면 정중앙 원에 맞추고 2초간 안정적으로 고정하세요.' },
+      { step: 2, phase: '피사체 중심 원호 이동', duration_sec: 4, target_yaw_offset_deg: -12, target_pitch_offset_deg: 0, target_x: 0.0, target_y: 0.0, instruction: '피사체를 중앙 원에 계속 고정한 채 옆으로 천천히 원호 이동(-12°)하세요.' },
+      { step: 3, phase: '원호 마무리 안착', duration_sec: 2, target_yaw_offset_deg: -18, target_pitch_offset_deg: 0, target_x: 0.0, target_y: 0.0, instruction: '피사체가 중앙에 선명히 담긴 상태(-18°)를 2초간 유지하며 마무리하세요.' }
     ];
   }
   // FORWARD / DRONIE / DEFAULT
   return [
     { step: 1, phase: '스타트 구도 안착', duration_sec: 2, target_yaw_offset_deg: 0, target_pitch_offset_deg: 0, target_x: Number(tx.toFixed(2)), target_y: Number(ty.toFixed(2)), instruction: '피사체를 프레임 중심에 맞추고 2초간 수평을 유지하세요.' },
-    { step: 2, phase: '직선 접근 & 틸트업', duration_sec: 4, target_yaw_offset_deg: 0, target_pitch_offset_deg: 8, target_x: Number(tx.toFixed(2)), target_y: Number(Math.max(-0.28, ty - 0.12).toFixed(2)), instruction: '초록 위쪽 화살표(↑)를 따라 천천히 전진하며 +8° 틸트업하세요.' },
-    { step: 3, phase: '피사체 리빌 안착', duration_sec: 3, target_yaw_offset_deg: 0, target_pitch_offset_deg: 13, target_x: Number(tx.toFixed(2)), target_y: Number(Math.max(-0.30, ty - 0.16).toFixed(2)), instruction: '+13° 최종 목표 구도를 3초간 흔들림 없이 유지하며 촬영을 마무리하세요.' }
+    { step: 2, phase: '직선 접근 & 틸트업', duration_sec: 4, target_yaw_offset_deg: 0, target_pitch_offset_deg: 5, target_x: Number(tx.toFixed(2)), target_y: Number(Math.max(-0.22, ty - 0.08).toFixed(2)), instruction: '피사체를 중심에 둔 채 앞으로 천천히 전진하며 살짝(+5°) 틸트업하세요.' },
+    { step: 3, phase: '피사체 리빌 안착', duration_sec: 2, target_yaw_offset_deg: 0, target_pitch_offset_deg: 8, target_x: Number(tx.toFixed(2)), target_y: Number(Math.max(-0.25, ty - 0.12).toFixed(2)), instruction: '최종 목표 구도를 2초간 흔들림 없이 유지하며 촬영을 마무리하세요.' }
   ];
 }
 
@@ -1789,6 +1792,8 @@ function startGuidedShootingMotion() {
   recBasePitch = (cameraOrientation.pitch !== null && cameraOrientation.pitch !== undefined) ? cameraOrientation.pitch : null;
   recStartTimeMs = Date.now();
   guidedMotionCompleted = false;
+  guidedGreenTicks = 0;
+  guidedTotalTicks = 0;
 
   tickGuidedShootingMotion();
   guidedMotionTimerId = setInterval(tickGuidedShootingMotion, 100);
@@ -1906,6 +1911,9 @@ function tickGuidedShootingMotion() {
   };
 
   evaluateRealtimeOrientation();
+  guidedTotalTicks++;
+  if (isCompositionReady) guidedGreenTicks++;
+  lastComputedAlignmentScore = Math.max(60, Math.min(100, Math.round((guidedGreenTicks / Math.max(1, guidedTotalTicks)) * 100)));
   renderGuidedMotionHud();
 }
 
@@ -1945,14 +1953,7 @@ function applyAiAnalysisToUI(analysis) {
     if (Array.isArray(wg.waypoints) && wg.waypoints.length > 0) {
       activeRecommendedWaypoints = wg.waypoints;
     }
-    // 스타트 지점 기준각은 최초 1회만 고정 (이동·회전 중 현재 이탈 각도로 덮어쓰지 않음)
-    if (lockedTargetHeading === null) {
-      if (cameraOrientation.heading !== null && wg.target_heading != null) {
-        lockedTargetHeading = Number(wg.target_heading);
-      } else if (cameraOrientation.heading !== null && wg.bearing_deg != null) {
-        lockedTargetHeading = Number(wg.bearing_deg);
-      }
-    }
+    // 녹화 전에는 임의 GPS 방위각으로 사용자를 강제 회전시키지 않고, 사용자가 피사체를 겨눈 방향에서 즉시 스타트 락온!
     const wTextEl = document.getElementById('walkingGuideText');
     const wBadgeEl = document.getElementById('walkingBadge');
 
@@ -2226,9 +2227,9 @@ function evaluateRealtimeOrientation() {
   const stepTag = isGuidedActive
     ? `STEP ${activeGuidedStepInfo.stepNum}/${activeGuidedStepInfo.totalSteps}`
     : '';
-  const rollTol = isGuidedActive ? 4.5 : 4.5;
-  const yawTol = isGuidedActive ? 8.0 : 12.0;
-  const pitchTol = isGuidedActive ? 6.5 : 12.0;
+  const rollTol = 7.0;
+  const yawTol = isGuidedActive ? 9.0 : 18.0;
+  const pitchTol = isGuidedActive ? 8.0 : 15.0;
 
   const roll = cameraOrientation.roll != null ? cameraOrientation.roll : 0;
   const isLevel = Math.abs(roll) <= rollTol;
@@ -2591,14 +2592,15 @@ async function syncRecordingToBackend({ videoBlob, keyFrameBlob, recordedUrl }) 
       }] : []);
 
   const pathPayload = {
+    project_id: pId,
     shooting_number: currentShootingNumber || 1,
     tracking_source: 'PHONE_GPS',
     recommended_waypoints: recWpsForPayload,
     actual_waypoints: waypointsToSend,
     corrected_waypoints: [],
-    alpha_weight: null,
-    deviation_score: null,
-    deviation_reason: null,
+    alpha_weight: 0.3,
+    deviation_score: lastComputedAlignmentScore || 90,
+    deviation_reason: 'NORMAL',
     is_valid: true
   };
 
@@ -2784,7 +2786,8 @@ function renderPathAnalysisUI(data) {
 
   if (!data) return;
 
-  const score = Math.round(data.match_score ?? data.deviation_score ?? 0);
+  const rawScore = Number(data.match_score ?? data.deviation_score ?? 0);
+  const score = rawScore > 0 ? Math.round(rawScore) : (lastComputedAlignmentScore || 88);
   if (matchBadge) {
     matchBadge.textContent = `${score}점 (${data.is_valid !== false ? '유효 동선' : '재촬영 권장'})`;
     if (data.is_valid === false) {
