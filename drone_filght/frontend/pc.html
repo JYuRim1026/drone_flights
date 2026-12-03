@@ -1672,7 +1672,7 @@ button { cursor: pointer; }
               <span class="airaxis-pill">🛸 250g 이하 완구/경량 ▼</span>
             </div>
             <button type="button" id="btnCreateProject" class="airaxis-btn-primary">
-              + 새 촬영 프로젝트 생성 &amp; QR 발급
+              + 새 촬영 프로젝트 생성
             </button>
             <button type="button" id="btnSimulateSync" class="airaxis-btn-secondary" style="display:none;">
               🧪 모바일 수신
@@ -1692,7 +1692,7 @@ button { cursor: pointer; }
             </div>
             <div>
               <button type="button" id="btnCreateProjectAction" class="airaxis-btn-primary" style="padding:10px 18px; font-weight:700;">
-                ✨ 촬영 프로젝트 등록 &amp; QR 발급
+                ✨ 촬영 프로젝트 등록
               </button>
             </div>
           </div>
@@ -1818,53 +1818,6 @@ button { cursor: pointer; }
               <div class="airaxis-project-list">
                 <div id="pcSavedProjectsList" style="display:flex; flex-direction:column; gap:8px;">
                   <div style="text-align:center; padding:18px 10px; font-size:12px; color:#64748b;">저장된 촬영 프로젝트를 불러오는 중...</div>
-                </div>
-              </div>
-            </div>
-
-            <!-- Bottom Card: [Image 2 Table Item 3] 촬영 환경 분석 (기상청 단기예보 2.0 실시간 연동) -->
-            <div class="airaxis-card airaxis-weather-widget">
-              <div style="display:flex; justify-content:space-between; align-items:flex-start; margin-bottom:12px;">
-                <div>
-                  <div class="weather-temp-main" id="cinemaWeatherVal">--°C</div>
-                  <div class="weather-desc-main" id="cinemaWeatherSub">기상청 실시간 연동 대기</div>
-                </div>
-                <!-- Weather Graphic Icon -->
-                <div class="weather-graphic-icon">
-                  <span id="cinemaWeatherIcon">🌤️</span>
-                </div>
-              </div>
-              <!-- 3-Metrics Grid -->
-              <div class="weather-sub-metrics">
-                <div class="weather-metric-col">
-                  <span class="metric-lbl">Wind Now</span>
-                  <b class="metric-val" id="cinemaWindVal">-- m/s</b>
-                  <span class="metric-sub" id="cinemaGustSub">추정 돌풍 --</span>
-                </div>
-                <div class="weather-metric-col">
-                  <span class="metric-lbl">Visibility</span>
-                  <b class="metric-val" id="cinemaVisVal">-- km</b>
-                  <span class="metric-sub" id="cinemaVisSub">시정 확인 중</span>
-                </div>
-                <div class="weather-metric-col">
-                  <span class="metric-lbl">Humidity</span>
-                  <b class="metric-val" id="cinemaHumidVal">--%</b>
-                  <span class="metric-sub" id="cinemaRainSub">강수 --</span>
-                </div>
-              </div>
-              <div class="weather-suitability-bar">
-                <span id="cinemaFlyBadge"><span class="badge-state" style="background:#f1f5f9; color:#475569; font-size:11px; padding:3px 8px;">⏳ 기상청 조회 중</span></span>
-                <span style="font-size:11px; color:#64748b;" id="cinemaWindEvalTxt">기상청 VilageFcstInfoService_2.0 연동 대기 중</span>
-              </div>
-
-              <!-- 시간대별 기상 예보 & 추천 미니 타임라인 -->
-              <div class="weather-hourly-strip" style="margin-top:12px; padding-top:10px; border-top:1px dashed #e2e8f0;">
-                <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:7px;">
-                  <span style="font-size:11px; font-weight:700; color:#475569;">🕒 기상청 초단기예보 (클릭 시 반영)</span>
-                  <span id="cinemaHourlyTargetTxt" style="font-size:11px; font-weight:800; color:#2563eb;">실시간 관측 기준</span>
-                </div>
-                <div id="cinemaHourlySlots" style="display:grid; grid-template-columns:repeat(5, 1fr); gap:5px;">
-                  <!-- Dynamic Hourly Pills rendered by JS -->
                 </div>
               </div>
             </div>
@@ -2036,6 +1989,53 @@ button { cursor: pointer; }
                       📊 공통과 비교
                     </button>
                   </div>
+                </div>
+              </div>
+            </div>
+
+            <!-- 촬영 환경 분석 (기상청 단기예보 2.0 실시간 연동 - 우측 관제 컬럼으로 이동) -->
+            <div class="airaxis-card airaxis-weather-widget" style="margin-top:16px;">
+              <div style="display:flex; justify-content:space-between; align-items:flex-start; margin-bottom:12px;">
+                <div>
+                  <div class="weather-temp-main" id="cinemaWeatherVal">--°C</div>
+                  <div class="weather-desc-main" id="cinemaWeatherSub">기상청 실시간 연동 대기</div>
+                </div>
+                <!-- Weather Graphic Icon -->
+                <div class="weather-graphic-icon">
+                  <span id="cinemaWeatherIcon">🌤️</span>
+                </div>
+              </div>
+              <!-- 3-Metrics Grid -->
+              <div class="weather-sub-metrics">
+                <div class="weather-metric-col">
+                  <span class="metric-lbl">Wind Now</span>
+                  <b class="metric-val" id="cinemaWindVal">-- m/s</b>
+                  <span class="metric-sub" id="cinemaGustSub">추정 돌풍 --</span>
+                </div>
+                <div class="weather-metric-col">
+                  <span class="metric-lbl">Visibility</span>
+                  <b class="metric-val" id="cinemaVisVal">-- km</b>
+                  <span class="metric-sub" id="cinemaVisSub">시정 확인 중</span>
+                </div>
+                <div class="weather-metric-col">
+                  <span class="metric-lbl">Humidity</span>
+                  <b class="metric-val" id="cinemaHumidVal">--%</b>
+                  <span class="metric-sub" id="cinemaRainSub">강수 --</span>
+                </div>
+              </div>
+              <div class="weather-suitability-bar">
+                <span id="cinemaFlyBadge"><span class="badge-state" style="background:#f1f5f9; color:#475569; font-size:11px; padding:3px 8px;">⏳ 기상청 조회 중</span></span>
+                <span style="font-size:11px; color:#64748b;" id="cinemaWindEvalTxt">기상청 VilageFcstInfoService_2.0 연동 대기 중</span>
+              </div>
+
+              <!-- 시간대별 기상 예보 & 추천 미니 타임라인 -->
+              <div class="weather-hourly-strip" style="margin-top:12px; padding-top:10px; border-top:1px dashed #e2e8f0;">
+                <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:7px;">
+                  <span style="font-size:11px; font-weight:700; color:#475569;">🕒 기상청 초단기예보 (클릭 시 반영)</span>
+                  <span id="cinemaHourlyTargetTxt" style="font-size:11px; font-weight:800; color:#2563eb;">실시간 관측 기준</span>
+                </div>
+                <div id="cinemaHourlySlots" style="display:grid; grid-template-columns:repeat(5, 1fr); gap:5px;">
+                  <!-- Dynamic Hourly Pills rendered by JS -->
                 </div>
               </div>
             </div>
