@@ -1308,9 +1308,20 @@ button { cursor: pointer; }
             <span>📍 1. 비행 희망 장소 및 세부 비행 조건 입력</span>
             <span style="font-size:11px; color:var(--muted); font-weight:normal;">엔진 24시간 실시간 동작 중</span>
           </div>
-          <div class="search-bar-wrap" style="margin-bottom:16px;">
-            <input type="text" id="mapSearchInput" class="search-input" placeholder="드론 비행을 희망하는 장소를 입력하세요 (예: 서울 여의도 한강공원, 부산 해운대, 제주도, 김천 율곡동)" value="" onkeydown="if(event.key==='Enter'){event.preventDefault();executeLocationSearch();}">
+          <div class="search-bar-wrap" style="margin-bottom:12px; position:relative;">
+            <input type="text" id="mapSearchInput" class="search-input" autocomplete="off" placeholder="도로명·지번·건물명·공원·학교·놀이터 등 어떤 주소든 입력하세요 (예: 서울 성동구 살곶이길 200, 동탄호수공원, 한양여대)" value="" onkeydown="if(event.key==='Enter'){event.preventDefault();hideMapSuggestBox();executeLocationSearch();}">
+            <button type="button" id="mapMyLocBtn" title="내 현재 위치 자동 진단" style="padding:0 12px; border-radius:10px; border:1px solid #cbd5e1; background:#f8fafc; color:#0f172a; font-size:12px; font-weight:700; cursor:pointer; white-space:nowrap;">📍 내 위치</button>
             <button id="mapSearchBtn" class="search-btn">🔍 안전 진단 실행</button>
+            <!-- 실시간 다중 주소 자동완성 후보 드롭다운 -->
+            <div id="mapSearchSuggestBox" style="display:none; position:absolute; top:calc(100% + 6px); left:0; right:0; background:#ffffff; border:1px solid #cbd5e1; border-radius:12px; box-shadow:0 12px 30px rgba(15,23,42,0.16); z-index:2000; max-height:310px; overflow-y:auto;"></div>
+          </div>
+          <!-- 검색·지도클릭 후 타 탭(2번 비행신청 / 3번 촬영도우미) 원클릭 자동 연동 바 -->
+          <div id="diagQuickLinkBar" style="display:none; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:8px; background:#f0f9ff; border:1px solid #bae6fd; border-radius:10px; padding:8px 12px; margin-bottom:14px; font-size:12px; color:#0c4a6e;">
+            <div id="diagQuickLinkInfo" style="flex:1; min-width:220px; line-height:1.45;"></div>
+            <div style="display:flex; gap:6px; flex-wrap:wrap;">
+              <button type="button" id="btnSyncToFlightApp" style="padding:6px 11px; border-radius:8px; border:none; background:#1d4ed8; color:#fff; font-size:11.5px; font-weight:700; cursor:pointer;">✈️ 이 주소로 비행 신청</button>
+              <button type="button" id="btnSyncToCinemaProj" style="padding:6px 11px; border-radius:8px; border:none; background:#059669; color:#fff; font-size:11.5px; font-weight:700; cursor:pointer;">🎬 이 주소로 촬영 프로젝트</button>
+            </div>
           </div>
           <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(130px, 1fr)); gap:10px;">
             <div>
@@ -1371,7 +1382,13 @@ button { cursor: pointer; }
                 <span id="mapModeBadge" style="font-size:11px; padding:2px 8px; border-radius:12px; font-weight:700; background:#e0f2fe; color:#0369a1; border:1px solid #bae6fd;">브이월드 실시간 진단 맵</span>
               </div>
               <div style="display:flex; align-items:center; gap:6px; flex-wrap:wrap;">
-                <a href="https://drone.onestop.go.kr/common/flightArea" target="_blank" style="font-size:11px; color:var(--blue); text-decoration:none; font-weight:700;">🌐 드론원스톱 공식 지도 ↗</a>
+                <div style="display:inline-flex; background:#f1f5f9; border:1px solid #cbd5e1; border-radius:8px; padding:2px; gap:2px;">
+                  <button type="button" class="map-layer-btn active" data-layer="base" onclick="setMapLayer('base')" style="padding:3px 8px; border-radius:6px; border:none; font-size:11px; font-weight:700; cursor:pointer; background:#1d4ed8; color:#fff;">🗺️ 일반</button>
+                  <button type="button" class="map-layer-btn" data-layer="satellite" onclick="setMapLayer('satellite')" style="padding:3px 8px; border-radius:6px; border:none; font-size:11px; font-weight:700; cursor:pointer; background:transparent; color:#475569;">🛰️ 위성</button>
+                  <button type="button" class="map-layer-btn" data-layer="hybrid" onclick="setMapLayer('hybrid')" style="padding:3px 8px; border-radius:6px; border:none; font-size:11px; font-weight:700; cursor:pointer; background:transparent; color:#475569;">🔀 하이브리드</button>
+                </div>
+                <span style="font-size:10.5px; color:#64748b;">💡 지도를 클릭해도 즉시 진단됩니다</span>
+                <a href="https://drone.onestop.go.kr/common/flightArea" target="_blank" style="font-size:11px; color:var(--blue); text-decoration:none; font-weight:700;">🌐 드론원스톱 ↗</a>
               </div>
             </div>
             <div id="mapContainer">
@@ -4164,8 +4181,10 @@ async function openDocInNewTab() {
 /* -------------------------------------------------------------
  * 4. Interactive Map & Diagnosis Logic (View 1) - VWorld & Drone One-Stop Integration
  * ------------------------------------------------------------- */
-let currentMapMode = 'leaflet'; // Leaflet VWorld 2D Map
+let currentMapMode = 'leaflet'; // Leaflet VWorld Map
 let currentTileLayer = null;
+let currentHybridOverlay = null;
+let currentMapStyle = 'base';
 
 function switchMapMode(mode) {
   currentMapMode = 'leaflet';
@@ -4178,21 +4197,47 @@ function switchMapMode(mode) {
   }
 }
 
-function setMapLayer() {
+function setMapLayer(style = 'base') {
+  currentMapStyle = style || 'base';
+  // 버튼 활성 UI 갱신
+  document.querySelectorAll('.map-layer-btn').forEach(btn => {
+    const isAct = btn.dataset.layer === currentMapStyle;
+    btn.style.background = isAct ? '#1d4ed8' : 'transparent';
+    btn.style.color = isAct ? '#ffffff' : '#475569';
+  });
   if (!mapInstance) return;
   if (currentTileLayer) {
     try { mapInstance.removeLayer(currentTileLayer); } catch(e) {}
     currentTileLayer = null;
   }
+  if (currentHybridOverlay) {
+    try { mapInstance.removeLayer(currentHybridOverlay); } catch(e) {}
+    currentHybridOverlay = null;
+  }
 
-  // 국토교통부 브이월드 2D 표준 타일 레이어로 단일화
-  const tileUrl = 'https://xdworld.vworld.kr/2d/Base/service/{z}/{x}/{y}.png';
-  currentTileLayer = L.tileLayer(tileUrl, {
-    maxZoom: 19,
-    minZoom: 6,
-    attribution: '© 국토교통부 VWorld 2D, 드론원스톱 공역'
-  });
-  currentTileLayer.addTo(mapInstance);
+  if (currentMapStyle === 'satellite' || currentMapStyle === 'hybrid') {
+    currentTileLayer = L.tileLayer('https://xdworld.vworld.kr/2d/Satellite/service/{z}/{x}/{y}.jpeg', {
+      maxZoom: 19,
+      minZoom: 6,
+      attribution: '© 국토교통부 VWorld 항공위성, 드론원스톱 공역'
+    });
+    currentTileLayer.addTo(mapInstance);
+    if (currentMapStyle === 'hybrid') {
+      currentHybridOverlay = L.tileLayer('https://xdworld.vworld.kr/2d/Hybrid/service/{z}/{x}/{y}.png', {
+        maxZoom: 19,
+        minZoom: 6,
+        opacity: 0.92
+      });
+      currentHybridOverlay.addTo(mapInstance);
+    }
+  } else {
+    currentTileLayer = L.tileLayer('https://xdworld.vworld.kr/2d/Base/service/{z}/{x}/{y}.png', {
+      maxZoom: 19,
+      minZoom: 6,
+      attribution: '© 국토교통부 VWorld 2D, 드론원스톱 공역'
+    });
+    currentTileLayer.addTo(mapInstance);
+  }
 }
 
 function initMap() {
@@ -4203,7 +4248,37 @@ function initMap() {
   mapInstance = L.map(target).setView([36.3, 127.8], 7);
 
   // Set 2D VWorld map layer
-  setMapLayer();
+  setMapLayer(currentMapStyle);
+
+  // 지도 임의 지점 클릭 시 역지오코딩 -> 주소 자동 표시 & 즉시 공역·기상·법규 안전 진단 실행!
+  mapInstance.on('click', async (ev) => {
+    if (!ev || !ev.latlng) return;
+    const clickLat = Number(ev.latlng.lat.toFixed(6));
+    const clickLon = Number(ev.latlng.lng.toFixed(6));
+    if (clickLat < 33.0 || clickLat > 39.2 || clickLon < 124.4 || clickLon > 132.1) {
+      toast('대한민국 영역 내 지점을 클릭해 주세요.');
+      return;
+    }
+    hideMapSuggestBox();
+    toast(`📍 선택한 지점(${clickLat.toFixed(4)}°, ${clickLon.toFixed(4)}°) 주소 확인 및 안전 진단 중...`);
+    let resolvedName = `선택 지점 (${clickLat.toFixed(4)}°, ${clickLon.toFixed(4)}°)`;
+    let resolvedAddr = '';
+    try {
+      const rev = await fetchBackendJson(`/api/external/vworld/reverse?lat=${clickLat}&lon=${clickLon}`, 4000);
+      if (rev && rev.verified && rev.address) {
+        resolvedAddr = rev.address;
+        resolvedName = rev.name || rev.address;
+      }
+    } catch (e) {}
+    const inputEl = $('mapSearchInput');
+    if (inputEl) inputEl.value = resolvedAddr || resolvedName;
+    executeLocationSearch({
+      query: resolvedName,
+      lat: clickLat,
+      lon: clickLon,
+      resolvedAddress: resolvedAddr || resolvedName
+    });
+  });
 }
 
 let currentCenterDot = null;
@@ -4379,10 +4454,83 @@ function quickSearchLocation(loc) {
 }
 
 let diagWeatherReqSeq = 0;
+let mapSuggestTimerId = null;
+let mapSuggestSeq = 0;
+let lastDiagnosedDetail = null;
 
-async function executeLocationSearch() {
+function hideMapSuggestBox() {
+  const box = $('mapSearchSuggestBox');
+  if (box) box.style.display = 'none';
+}
+
+function renderMapSuggestions(candidates = []) {
+  const box = $('mapSearchSuggestBox');
+  if (!box) return;
+  if (!Array.isArray(candidates) || candidates.length === 0) {
+    box.style.display = 'none';
+    box.innerHTML = '';
+    return;
+  }
+  box.innerHTML = candidates.map((c, idx) => {
+    const road = c.road_address || c.address || '';
+    const jibun = c.jibun_address && c.jibun_address !== road ? ` · (지번) ${c.jibun_address}` : '';
+    const cat = c.category || '장소';
+    return `
+      <div class="map-suggest-item" data-idx="${idx}" style="padding:9px 13px; border-bottom:1px solid #f1f5f9; cursor:pointer; display:flex; justify-content:space-between; align-items:center; gap:10px; transition:background 0.15s;" onmouseover="this.style.background='#eff6ff'" onmouseout="this.style.background='#ffffff'">
+        <div style="min-width:0; flex:1;">
+          <div style="font-size:13px; font-weight:700; color:#0f172a; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">📍 ${c.name || road}</div>
+          <div style="font-size:11px; color:#64748b; margin-top:2px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">${road}${jibun}</div>
+        </div>
+        <span style="flex-shrink:0; font-size:10px; font-weight:700; padding:2px 7px; border-radius:999px; background:#e0f2fe; color:#0369a1;">${cat}</span>
+      </div>
+    `;
+  }).join('');
+  box.style.display = 'block';
+
+  box.querySelectorAll('.map-suggest-item').forEach(el => {
+    el.addEventListener('click', () => {
+      const idx = Number(el.dataset.idx || 0);
+      const chosen = candidates[idx];
+      if (!chosen) return;
+      hideMapSuggestBox();
+      const inputEl = $('mapSearchInput');
+      if (inputEl) inputEl.value = chosen.address || chosen.name;
+      executeLocationSearch({
+        query: chosen.name || chosen.address,
+        lat: chosen.latitude,
+        lon: chosen.longitude,
+        resolvedAddress: chosen.road_address || chosen.address || chosen.name
+      });
+    });
+  });
+}
+
+// 검색된 위치 정보를 1·2·3번 탭 전역 상태 및 원클릭 연동 바에 자동 동기화
+function syncDiagnosedLocationAcrossApp({ name, address, lat, lon, zoneName, score, weather }) {
+  lastDiagnosedDetail = { name, address, lat, lon, zoneName, score, weather };
+  window.lastDiagnosedLocation = name;
+  lastFlightCoords = { lat, lon, address: address || name, zoneName: zoneName || '' };
+
+  const bar = $('diagQuickLinkBar');
+  const infoEl = $('diagQuickLinkInfo');
+  if (bar && infoEl) {
+    const wTag = weather && weather.temperature_c != null ? ` · 🌤️ ${weather.temperature_c}°C (풍속 ${weather.wind_speed_ms ?? 0}m/s)` : '';
+    infoEl.innerHTML = `<b>📍 ${name}</b> <span style="color:#475569;">(${address || name})</span><br><span style="font-size:11px; color:#0369a1;">위경도 ${Number(lat).toFixed(5)}°, ${Number(lon).toFixed(5)}° · 공역: <b>${zoneName || '일반공역'}</b>${wTag}</span>`;
+    bar.style.display = 'flex';
+  }
+
+  // 2번 탭 비행 신청서 주소가 아직 비어 있으면 자동 선입력
+  if (typeof flightData === 'object' && flightData && (!flightData.location || flightData.location === '------')) {
+    flightData.location = address || name;
+    if (typeof updateSummaryPanel === 'function') updateSummaryPanel();
+  }
+}
+
+async function executeLocationSearch(directOpt = null) {
   const reqSeq = ++diagWeatherReqSeq;
-  const q = $('mapSearchInput').value.trim();
+  hideMapSuggestBox();
+  const isDirect = directOpt && typeof directOpt === 'object' && typeof directOpt.lat === 'number' && typeof directOpt.lon === 'number';
+  const q = (isDirect ? (directOpt.query || directOpt.resolvedAddress || $('mapSearchInput')?.value || '') : ($('mapSearchInput')?.value || '')).trim();
   if (!q) {
     toast('진단할 비행 장소를 입력해 주세요!');
     return;
@@ -4399,18 +4547,25 @@ async function executeLocationSearch() {
   if ($('diagStateBadge')) $('diagStateBadge').innerHTML = `<span class="badge-state" style="background:#eff6ff; color:#1d4ed8;">실시간 진단 중...</span>`;
   if ($('diagWeatherDesc')) $('diagWeatherDesc').textContent = '⏳ 기상청 실황 및 공역 데이터 수신 중...';
 
+  const evalBody = {
+    location: q,
+    altitude_m: altVal,
+    drone_weight_g: weightVal,
+    flight_purpose: purposeVal,
+    has_camera: true
+  };
+  if (isDirect) {
+    evalBody.latitude = directOpt.lat;
+    evalBody.longitude = directOpt.lon;
+    evalBody.resolved_address = directOpt.resolvedAddress || q;
+  }
+
   let backendData = null;
   try {
     const res = await fetch('/api/safety/evaluate', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        location: q,
-        altitude_m: altVal,
-        drone_weight_g: weightVal,
-        flight_purpose: purposeVal,
-        has_camera: true
-      })
+      body: JSON.stringify(evalBody)
     });
     if (res.ok) {
       backendData = await res.json();
@@ -4568,6 +4723,15 @@ async function executeLocationSearch() {
     }
 
     window.lastDiagnosedLocation = locName;
+    syncDiagnosedLocationAcrossApp({
+      name: locName,
+      address: roadAddr,
+      lat,
+      lon,
+      zoneName,
+      score,
+      weather
+    });
     toast(`📍 [${locName}] 위치 확인: 반경 500m 비행 안전 진단 완료 (${backendData.verdict_badge} ${backendData.final_verdict})`);
     return;
   }
@@ -4636,15 +4800,114 @@ async function executeLocationSearch() {
   }
 
   window.lastDiagnosedLocation = q;
+  syncDiagnosedLocationAcrossApp({
+    name: q,
+    address: roadRes.roadAddress || q,
+    lat,
+    lon,
+    zoneName,
+    score,
+    weather: null
+  });
   toast(`📍 [${q}] 위치 확인: 반경 500m 비행 승인 구역 진단 완료 (${airspace.badge})`);
 }
 
-$('mapSearchBtn').addEventListener('click', executeLocationSearch);
+$('mapSearchBtn').addEventListener('click', () => executeLocationSearch());
 $('mapSearchInput').addEventListener('keydown', e => {
   if (e.key === 'Enter') {
     e.preventDefault();
+    hideMapSuggestBox();
     executeLocationSearch();
+  } else if (e.key === 'Escape') {
+    hideMapSuggestBox();
   }
+});
+
+// 실시간 주소 자동완성 (280ms 디바운스 -> /api/external/vworld/suggest)
+$('mapSearchInput').addEventListener('input', e => {
+  const val = (e.target.value || '').trim();
+  if (mapSuggestTimerId) clearTimeout(mapSuggestTimerId);
+  if (val.length < 2) {
+    hideMapSuggestBox();
+    return;
+  }
+  const mySeq = ++mapSuggestSeq;
+  mapSuggestTimerId = setTimeout(async () => {
+    try {
+      const data = await fetchBackendJson(`/api/external/vworld/suggest?query=${encodeURIComponent(val)}&limit=6`, 4000);
+      if (mySeq !== mapSuggestSeq) return;
+      if (data && Array.isArray(data.candidates) && data.candidates.length > 0) {
+        renderMapSuggestions(data.candidates);
+      } else {
+        hideMapSuggestBox();
+      }
+    } catch (err) {
+      hideMapSuggestBox();
+    }
+  }, 280);
+});
+
+document.addEventListener('click', (e) => {
+  const wrap = $('mapSearchInput')?.closest('.search-bar-wrap');
+  if (wrap && !wrap.contains(e.target)) hideMapSuggestBox();
+});
+
+// 📍 내 현재 위치 자동 역지오코딩 & 안전 진단
+$('mapMyLocBtn')?.addEventListener('click', () => {
+  if (!navigator.geolocation) {
+    toast('이 브라우저에서는 위치 정보(GPS)를 지원하지 않습니다.');
+    return;
+  }
+  toast('📍 현재 위치 좌표를 불러오는 중...');
+  navigator.geolocation.getCurrentPosition(
+    async (pos) => {
+      const lat = Number(pos.coords.latitude.toFixed(6));
+      const lon = Number(pos.coords.longitude.toFixed(6));
+      let addr = `현재 위치 (${lat.toFixed(4)}°, ${lon.toFixed(4)}°)`;
+      let name = addr;
+      try {
+        const rev = await fetchBackendJson(`/api/external/vworld/reverse?lat=${lat}&lon=${lon}`, 4000);
+        if (rev && rev.verified && rev.address) {
+          addr = rev.address;
+          name = rev.name || rev.address;
+        }
+      } catch (e) {}
+      if ($('mapSearchInput')) $('mapSearchInput').value = addr;
+      executeLocationSearch({ query: name, lat, lon, resolvedAddress: addr });
+    },
+    () => toast('위치 권한이 거부되었거나 신호를 수신할 수 없습니다. 주소를 직접 입력해 주세요.'),
+    { enableHighAccuracy: true, timeout: 8000 }
+  );
+});
+
+// ✈️ 이 주소로 2번 탭(비행 신청서) 원클릭 자동 연동
+$('btnSyncToFlightApp')?.addEventListener('click', () => {
+  if (!lastDiagnosedDetail) return;
+  const { name, address, lat, lon, zoneName } = lastDiagnosedDetail;
+  if (typeof flightData === 'object' && flightData) {
+    flightData.location = address || name;
+  }
+  lastFlightCoords = { lat, lon, address: address || name, zoneName: zoneName || '' };
+  if (typeof updateSummaryPanel === 'function') updateSummaryPanel();
+  switchView('chat');
+  toast(`✈️ [${address || name}] 주소·좌표가 비행 신청서에 자동 반영되었습니다!`);
+});
+
+// 🎬 이 주소로 3번 탭(촬영 프로젝트 & 기상) 원클릭 자동 연동
+$('btnSyncToCinemaProj')?.addEventListener('click', () => {
+  if (!lastDiagnosedDetail) return;
+  const { name, address, lat, lon } = lastDiagnosedDetail;
+  const locEl = $('projInputLocation');
+  if (locEl) locEl.value = name || address;
+  window.lastCinemaResolvedCoords = { lat, lon, address: address || name, name };
+  switchView('cinema');
+  if (typeof syncCinemaDashboardWith6Inputs === 'function') syncCinemaDashboardWith6Inputs();
+  if (typeof fetchWeatherForCoordinates === 'function') {
+    fetchWeatherForCoordinates(lat, lon, name || address);
+  } else if (typeof executeCinemaAnalysis === 'function') {
+    executeCinemaAnalysis(name || address);
+  }
+  toast(`🎬 [${name || address}] 위치와 실시간 기상이 촬영 도우미에 자동 연동되었습니다!`);
 });
 
 /* =============================================================
@@ -5902,8 +6165,14 @@ async function fetchOnlineRoadAddress(cleanQuery) {
     const roadWithNum = [road, houseNumber].filter(Boolean).join(' ');
     const poi = item.name || cleanQuery;
 
-    if (sido && roadWithNum) {
-      let assembled = [sido, sigungu, roadWithNum].filter(Boolean).join(' ');
+    const dong = addr.suburb || addr.quarter || addr.neighbourhood || addr.town || addr.village || '';
+    const detailPart = roadWithNum || dong;
+    let assembled = [sido, sigungu, detailPart].filter(Boolean).join(' ').trim();
+    if (!assembled && item.display_name) {
+      const segs = String(item.display_name).split(',').map(s => s.trim()).filter(s => s && s !== '대한민국' && !/^\d{5}$/.test(s));
+      assembled = segs.reverse().join(' ');
+    }
+    if (assembled && item.lat && item.lon) {
       if (poi && !assembled.includes(poi)) {
         assembled += ` (${poi})`;
       }
@@ -5920,13 +6189,29 @@ async function fetchOnlineRoadAddress(cleanQuery) {
   }
 }
 
-/* Master Dynamic Road-Name Address Resolver */
+/* Master Dynamic Road-Name Address Resolver (통합 백엔드 VWorld 4종 + Nominatim KR + Photon 우선) */
 async function resolveDynamicRoadAddress(rawInput) {
   const clean = cleanUserLocation(rawInput);
   if (!clean) return { matched: false, roadAddress: '', cleanName: '', lat: null, lon: null, source: '검색어 없음' };
 
-  // 주소는 실제 지오코딩 서비스가 반환한 결과만 사용한다.
-  // 검색 실패 시 지역명으로 임의의 도로명 주소를 조합하지 않는다.
+  // 1. 백엔드 통합 지오코딩 API 우선 조회 (도로명·지번·건물명·공원·약칭·상위폴백 전방위 지원)
+  try {
+    const geo = await fetchBackendJson(`/api/external/vworld/search?query=${encodeURIComponent(clean)}`, 5500);
+    if (geo && geo.verified && typeof geo.latitude === 'number' && typeof geo.longitude === 'number') {
+      return {
+        matched: true,
+        roadAddress: geo.road_address || geo.formatted_address || geo.address || clean,
+        cleanName: geo.name || clean,
+        lat: geo.latitude,
+        lon: geo.longitude,
+        source: geo.source || '통합 공간정보 지오코딩'
+      };
+    }
+  } catch (e) {
+    console.warn('백엔드 통합 주소 검색 폴백:', e);
+  }
+
+  // 2. 클라이언트 직접 Nominatim 폴백 (백엔드 미연결 시에도 공원·행정구역·도로명 모두 허용)
   try {
     const online = await fetchOnlineRoadAddress(clean);
     if (online && online.roadAddress && online.lat && online.lon) {
@@ -7105,20 +7390,46 @@ function initProjectCreationUI() {
     });
   });
 
-  // 4. 지도 연동 검색 버튼
+  // 4. 지도 연동 검색 버튼 (어떤 주소든 즉시 지오코딩 + 1번 공역지도 + 3번 기상 위젯 동시 연동)
   const btnSearchLoc = $('btnSearchProjLoc');
   if (btnSearchLoc) {
-    btnSearchLoc.addEventListener('click', () => {
+    btnSearchLoc.addEventListener('click', async () => {
       const locVal = $('projInputLocation')?.value.trim();
-      if (locVal) {
-        const mapInput = $('mapSearchInput');
-        if (mapInput) {
-          mapInput.value = locVal;
+      if (!locVal) {
+        toast('먼저 촬영 장소를 입력해 주세요!');
+        return;
+      }
+      btnSearchLoc.disabled = true;
+      btnSearchLoc.textContent = '⏳ 검색 중';
+      try {
+        const res = await resolveDynamicRoadAddress(locVal);
+        if (res && res.matched && res.lat && res.lon) {
+          window.lastCinemaResolvedCoords = {
+            lat: res.lat,
+            lon: res.lon,
+            address: res.roadAddress || locVal,
+            name: res.cleanName || locVal
+          };
+          const mapInput = $('mapSearchInput');
+          if (mapInput) mapInput.value = res.roadAddress || locVal;
           if (typeof executeLocationSearch === 'function') {
-            executeLocationSearch();
+            executeLocationSearch({
+              query: res.cleanName || locVal,
+              lat: res.lat,
+              lon: res.lon,
+              resolvedAddress: res.roadAddress || locVal
+            });
           }
+          if (typeof executeCinemaAnalysis === 'function') {
+            executeCinemaAnalysis(locVal);
+          }
+          toast(`📍 [${res.cleanName || locVal}] (${res.roadAddress}) 좌표·공역·실시간 기상이 연동되었습니다!`);
+        } else {
+          toast(`⚠️ '${locVal}' 주소를 찾지 못했습니다. 시·군·구 또는 도로명·주변 랜드마크로 다시 입력해 주세요.`);
         }
-        toast(`📍 [${locVal}] 위치를 지도와 연동하여 검색합니다.`);
+      } finally {
+        btnSearchLoc.disabled = false;
+        btnSearchLoc.textContent = '🔍 지도연동';
       }
     });
   }

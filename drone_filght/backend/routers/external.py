@@ -26,10 +26,28 @@ def search_location(
     query: str = Query(..., description="검색할 주소 또는 장소명 (필수)")
 ):
     """
-    국토교통부 VWorld 공간정보 플랫폼 및 한국 정밀 랜드마크 DB를 통해
-    자연어 주소를 위경도(EPSG:4326) 좌표와 표준 도로명/지번 주소로 변환합니다.
+    국토교통부 VWorld(도로명·지번·장소·행정구역 4종) + Nominatim(KR) + Photon 퍼지 검색을 결합해
+    어떤 한국 주소를 입력해도 위경도(EPSG:4326) 좌표와 도로명/지번 주소, 후보 목록을 반환합니다.
     """
     return external_manager.search_location(query)
+
+
+@router.get("/vworld/suggest", summary="2-1. 실시간 주소·장소 자동완성 후보 검색")
+def suggest_locations(
+    query: str = Query(..., description="검색어 (2글자 이상)"),
+    limit: int = Query(6, ge=1, le=10, description="반환 후보 최대 개수")
+):
+    """도로명주소, 지번주소, 건물명, 공원, 학교, 행정구역을 실시간 자동완성 후보로 반환합니다."""
+    return external_manager.vworld.suggest_locations(query, limit=limit)
+
+
+@router.get("/vworld/reverse", summary="2-2. 지도 클릭/GPS 좌표 역지오코딩 (좌표 → 한국 주소)")
+def reverse_geocode_location(
+    lat: float = Query(..., description="위도 (WGS84)"),
+    lon: float = Query(..., description="경도 (WGS84)")
+):
+    """지도에서 클릭한 위경도 또는 현재 GPS 좌표를 대한민국 도로명·지번 주소로 변환합니다."""
+    return external_manager.vworld.reverse_geocode(lat, lon)
 
 
 @router.get("/airspace", summary="3. 국토교통부 드론원스톱 공역 규제 및 안전 진단")

@@ -358,6 +358,9 @@ class FlightSafetyEvaluationRequest(BaseModel):
     has_camera: Optional[bool] = Field(default=True, description="촬영용 카메라 탑재 여부", example=True)
     flight_purpose: Optional[str] = Field(default="취미/레저 사진 및 영상 촬영", description="비행 목적", example="취미/레저 사진 및 영상 촬영")
     pilot_license_level: Optional[str] = Field(default="4종 (온라인 교육 이수)", description="보유 조종자 자격", example="4종 (온라인 교육 이수)")
+    latitude: Optional[float] = Field(default=None, description="직접 지정 위도 (자동완성 선택 / 지도 클릭 시 즉시 진단)")
+    longitude: Optional[float] = Field(default=None, description="직접 지정 경도 (자동완성 선택 / 지도 클릭 시 즉시 진단)")
+    resolved_address: Optional[str] = Field(default=None, description="자동완성/역지오코딩으로 확인된 표준 주소")
 
 class FlightSafetyEvaluationResponse(BaseModel):
     final_verdict: str = Field(..., description="종합 판정 결과: '적합 (FIT)', '주의 필요 (CAUTION)', '비행 불가 (PROHIBITED)', '위치 확인 필요 (UNVERIFIED)'", example="주의 필요 (CAUTION)")

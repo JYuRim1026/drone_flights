@@ -52,9 +52,30 @@ class FlightSafetyEngine:
         score = 100
 
         # =====================================================================
-        # 1. 위치 확인 (VWorld & 공간정보 지오코딩)
+        # 1. 위치 확인 (자동완성/지도클릭 직접 좌표 우선 -> VWorld·Nominatim·Photon 통합 지오코딩)
         # =====================================================================
-        loc_res = verified_location if verified_location is not None else external_manager.search_location(location_str)
+        if verified_location is not None:
+            loc_res = verified_location
+        elif getattr(req, "latitude", None) is not None and getattr(req, "longitude", None) is not None:
+            direct_addr = (getattr(req, "resolved_address", None) or "").strip()
+            if not direct_addr:
+                rev = external_manager.vworld.reverse_geocode(req.latitude, req.longitude)
+                direct_addr = rev.get("address") or location_str
+            loc_res = {
+                "input_name": location_str,
+                "name": location_str or direct_addr,
+                "address": direct_addr,
+                "formatted_address": direct_addr,
+                "road_address": direct_addr,
+                "jibun_address": "",
+                "latitude": round(float(req.latitude), 6),
+                "longitude": round(float(req.longitude), 6),
+                "source": "지도 정밀 좌표 연동",
+                "verified": True,
+                "is_valid": True,
+            }
+        else:
+            loc_res = external_manager.search_location(location_str)
         lat = loc_res.get("latitude")
         lon = loc_res.get("longitude")
         verified = bool(loc_res.get("verified") and lat is not None and lon is not None)
