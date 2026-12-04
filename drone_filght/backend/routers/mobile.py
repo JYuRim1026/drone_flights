@@ -984,7 +984,28 @@ def analyze_location_asset_keyframes(
 
     top_tech_id = tech_rec.get("recommended_technique", "FORWARD")
 
-    # 8-1. 장소·목적·선호도 맞춤형 다방향 3종 구도 플랜(composition_options) 및 4단계 동선(guided_motion_steps) 생성
+    # 8-1. 사용자 입력 촬영 목적(1순위) + 장소 특성(2순위) 맞춤형 5대 시네마틱 구도 3종 추천
+    def _classify_purpose_category(purpose_txt: str, notes_txt: str, place_txt: str) -> str:
+        p_comb = f"{purpose_txt} {notes_txt}".lower()
+        if any(k in p_comb for k in ["역동", "액션", "스포츠", "러닝", "추격", "다이내믹", "놀이터", "활동", "스피드"]):
+            return "action_dynamic"
+        if any(k in p_comb for k in ["소품", "제품", "음식", "리뷰", "실내", "카페", "인테리어", "테스트", "테이블", "클로즈업"]):
+            return "product_indoor"
+        if any(k in p_comb for k in ["홍보", "상업", "건축", "건물", "캠퍼스", "학교", "시설", "점검", "연구", "교육", "부동산", "행사", "이벤트", "문화재", "소개", "대학"]):
+            return "promo_arch"
+        if any(k in p_comb for k in ["인물", "브이로그", "vlog", "가족", "아이", "커플", "사람", "셀피", "일상", "추억"]):
+            return "portrait_vlog"
+        if any(k in p_comb for k in ["풍경", "경관", "여행", "자연", "일몰", "석양", "노을", "야경", "힐링", "바다", "호수", "강변", "시네마틱", "창작", "취미"]):
+            return "landscape_cinematic"
+        pl = (place_txt or "").lower()
+        if any(k in pl for k in ["실내", "방", "집", "카페", "스튜디오"]):
+            return "product_indoor"
+        if any(k in pl for k in ["대학", "여대", "캠퍼스", "건물", "타워", "궁"]):
+            return "promo_arch"
+        if any(k in pl for k in ["놀이터", "운동장", "광장"]):
+            return "action_dynamic"
+        return "landscape_cinematic"
+
     def _classify_place_archetype(place_txt: str, scene_txt: str, purpose_txt: str) -> str:
         combined = f"{place_txt} {scene_txt} {purpose_txt}".lower()
         if any(k in combined for k in ["해운대", "바다", "해변", "해안", "성산", "제주", "beach", "coast", "ocean"]):
@@ -999,267 +1020,128 @@ def analyze_location_asset_keyframes(
             return "indoor"
         return "park_playground"
 
-    def _build_place_composition_options(archetype: str, place_label: str, purpose_label: str, subj_label: str):
+    def _make_cinematic_plan(profile_key: str, tag: str, place_label: str, purpose_label: str, subj_label: str):
         p_disp = place_label or "현장"
+        purp_disp = purpose_label or "시네마틱 촬영"
         s_disp = subj_label or "주 피사체"
 
-        if archetype == "waterside":
-            return [
-                {
-                    "id": "waterside_sweep_reveal",
-                    "name": "수변 와이드 스위프 & 스카이라인 리빌",
-                    "tag": "강변·호수 추천 #1",
-                    "technique": "PANORAMA",
-                    "arrow_summary": "→ ➔ ↑ ➔ ←",
-                    "reason": f"{p_disp}의 수평선을 따라 우측으로 넓게 훑은 뒤 하늘·스카이라인으로 상승했다가 중앙 황금비율로 회수하는 시네마틱 코스입니다.",
-                    "steps": [
-                        {"step": 1, "phase": "좌측 수변 스타트", "duration_sec": 2, "target_yaw_offset_deg": 0.0, "target_pitch_offset_deg": 0.0, "target_x": -0.26, "target_y": 0.10, "instruction": f"{p_disp} 좌측 수변 기준점에 수평선을 맞추고 2초간 고정하세요."},
-                        {"step": 2, "phase": "우측 와이드 수변 패닝", "duration_sec": 3, "target_yaw_offset_deg": 26.0, "target_pitch_offset_deg": 0.0, "target_x": 0.22, "target_y": 0.08, "instruction": "초록 우측 화살표(→)를 따라 수면을 가로질러 오른쪽(+26°)으로 시원하게 패닝하세요."},
-                        {"step": 3, "phase": "스카이라인 틸트업 리빌", "duration_sec": 3, "target_yaw_offset_deg": 28.0, "target_pitch_offset_deg": 13.0, "target_x": 0.24, "target_y": -0.20, "instruction": "초록 위쪽 화살표(↑)를 따라 수면 위 하늘·스카이라인(+13°)으로 시선을 올리세요."},
-                        {"step": 4, "phase": "좌측 중앙 황금비율 회수", "duration_sec": 3, "target_yaw_offset_deg": 8.0, "target_pitch_offset_deg": 5.0, "target_x": 0.0, "target_y": -0.04, "instruction": "초록 좌측 화살표(←)를 따라 중앙 황금비율 구도로 부드럽게 돌아와 마무리하세요."}
-                    ]
-                },
-                {
-                    "id": "waterside_diag_reflect",
-                    "name": "수면 전경 대각선 리빌 & 반영 틸트",
-                    "tag": "감성 풍경 #2",
-                    "technique": "DIAGONAL_REVEAL",
-                    "arrow_summary": "↗ ➔ → ➔ ↓",
-                    "reason": f"근경 수변에서 대각선 위로 올라가며 {s_disp}을 드러낸 뒤, 마지막에 수면 반영으로 살짝 내려와 여운을 남깁니다.",
-                    "steps": [
-                        {"step": 1, "phase": "수변 근경 로우 스타트", "duration_sec": 2, "target_yaw_offset_deg": 0.0, "target_pitch_offset_deg": 0.0, "target_x": -0.24, "target_y": 0.20, "instruction": "좌측 하단 수변 전경을 걸고 2초간 안정적으로 시작하세요."},
-                        {"step": 2, "phase": "우상단 대각선 리빌", "duration_sec": 3, "target_yaw_offset_deg": 18.0, "target_pitch_offset_deg": 12.0, "target_x": 0.10, "target_y": -0.14, "instruction": "우측 위 대각선 화살표(→↑)를 따라 +18°/+12°로 주 풍경을 드라마틱하게 드러내세요."},
-                        {"step": 3, "phase": "우측 개방감 확장", "duration_sec": 3, "target_yaw_offset_deg": 34.0, "target_pitch_offset_deg": 10.0, "target_x": 0.28, "target_y": -0.08, "instruction": "오른쪽 화살표(→)를 따라 +34°까지 강변의 탁 트인 개방감을 연결하세요."},
-                        {"step": 4, "phase": "수면 반영 하강 엔딩", "duration_sec": 3, "target_yaw_offset_deg": 30.0, "target_pitch_offset_deg": -2.0, "target_x": 0.18, "target_y": 0.14, "instruction": "아래쪽 화살표(↓)를 따라 물빛 반영이 담기게 내려오며 마무리하세요."}
-                    ]
-                },
-                {
-                    "id": "waterside_s_orbit",
-                    "name": "수변 피사체 S자 입체 선회",
-                    "tag": "입체감 강조 #3",
-                    "technique": "ORBIT",
-                    "arrow_summary": "← ➔ ↑ ➔ →",
-                    "reason": f"{s_disp}을 중심으로 좌측 선회 → 상단 리빌 → 우측 전개로 3방향 입체감을 극대화합니다.",
-                    "steps": [
-                        {"step": 1, "phase": "주 피사체 중앙 락온", "duration_sec": 2, "target_yaw_offset_deg": 0.0, "target_pitch_offset_deg": 0.0, "target_x": 0.0, "target_y": 0.0, "instruction": f"'{s_disp}'을 중앙 원에 맞추고 2초간 고정하세요."},
-                        {"step": 2, "phase": "좌측 원호 선회", "duration_sec": 3, "target_yaw_offset_deg": -20.0, "target_pitch_offset_deg": 0.0, "target_x": -0.22, "target_y": 0.0, "instruction": "좌측 화살표(←)를 따라 -20° 왼쪽으로 부드럽게 선회하세요."},
-                        {"step": 3, "phase": "상단 여백 틸트업", "duration_sec": 3, "target_yaw_offset_deg": -14.0, "target_pitch_offset_deg": 12.0, "target_x": -0.08, "target_y": -0.20, "instruction": "위쪽 화살표(↑)를 따라 +12° 틸트업하며 상단 배경을 넓히세요."},
-                        {"step": 4, "phase": "우측 황금비율 전개", "duration_sec": 3, "target_yaw_offset_deg": 14.0, "target_pitch_offset_deg": 5.0, "target_x": 0.22, "target_y": -0.05, "instruction": "우측 화살표(→)를 따라 반대쪽(+14°)으로 전환하며 입체감 있게 마무리하세요."}
-                    ]
-                }
+        if profile_key == "ORBIT_ARC":
+            return {
+                "id": "cinematic_orbit_arc",
+                "motion_profile": "ORBIT_ARC",
+                "name": "피사체 락온 원호 오빗",
+                "tag": tag,
+                "technique": "ORBIT",
+                "arrow_summary": "↺ 중앙 고정 · 원호 이동",
+                "reason": f"[{purp_disp}] 목적에 최적화된 드론 POI 컷입니다. '{s_disp}'을 중앙 원에 고정한 채 옆으로 반원을 그리며 이동해 입체감을 살립니다.",
+                "steps": [
+                    {"step": 1, "phase": "피사체 중앙 락온", "duration_sec": 2, "target_yaw_offset_deg": 0.0, "target_pitch_offset_deg": 0.0, "target_x": 0.0, "target_y": 0.0, "instruction": f"'{s_disp}'을 정중앙 원에 맞추고 2초간 안정적으로 고정하세요."},
+                    {"step": 2, "phase": "피사체 중심 원호 오빗", "duration_sec": 6, "target_yaw_offset_deg": -16.0, "target_pitch_offset_deg": 0.0, "target_x": 0.0, "target_y": 0.0, "instruction": "피사체를 정중앙 원에 계속 잡아둔 채, 몸(또는 손)을 오른쪽으로 천천히 원호 이동하세요."},
+                    {"step": 3, "phase": "원호 마무리 안착", "duration_sec": 2, "target_yaw_offset_deg": -18.0, "target_pitch_offset_deg": 0.0, "target_x": 0.0, "target_y": 0.0, "instruction": "피사체가 중앙에 선명히 담긴 구도를 2초간 정지해 깔끔하게 마무리하세요."}
+                ]
+            }
+        if profile_key == "LATERAL_SLIDE":
+            return {
+                "id": "cinematic_lateral_slide",
+                "motion_profile": "LATERAL_SLIDE",
+                "name": "삼분할 수평 슬라이드",
+                "tag": tag,
+                "technique": "LATERAL",
+                "arrow_summary": "━━→ 정면 유지 옆이동",
+                "reason": f"[{purp_disp}]에서 {p_disp}의 공간 깊이감을 살리는 슬라이더 컷입니다. 고개를 돌리지 말고 정면을 본 채 옆으로 부드럽게 미끄러지듯 이동하세요.",
+                "steps": [
+                    {"step": 1, "phase": "좌측 삼분할 스타트", "duration_sec": 2, "target_yaw_offset_deg": 0.0, "target_pitch_offset_deg": 0.0, "target_x": -0.18, "target_y": 0.0, "instruction": f"{p_disp}의 피사체를 좌측 삼분할선에 맞추고 2초간 고정하세요."},
+                    {"step": 2, "phase": "정면 유지 수평 슬라이드", "duration_sec": 6, "target_yaw_offset_deg": 6.0, "target_pitch_offset_deg": 0.0, "target_x": 0.14, "target_y": 0.0, "instruction": "카메라 정면 각도는 유지한 채 팔(또는 걸음)을 오른쪽으로 일정하게 수평 슬라이드하세요."},
+                    {"step": 3, "phase": "우측 삼분할 안착", "duration_sec": 2, "target_yaw_offset_deg": 8.0, "target_pitch_offset_deg": 0.0, "target_x": 0.18, "target_y": 0.0, "instruction": "우측 삼분할 균형점에서 2초간 흔들림 없이 멈춰 여운을 남기세요."}
+                ]
+            }
+        if profile_key == "LOW_TO_HIGH_REVEAL":
+            return {
+                "id": "cinematic_low_to_high",
+                "motion_profile": "LOW_TO_HIGH_REVEAL",
+                "name": "로우→하이 시네마틱 리빌",
+                "tag": tag,
+                "technique": "DIAGONAL_REVEAL",
+                "arrow_summary": "↑ 천천히 상승 리빌",
+                "reason": f"[{purp_disp}]의 오프닝에 딱 맞는 컷입니다. 낮은 전경에서 시작해 위로 천천히 들어 올리며 {p_disp}의 핵심 피사체와 배경을 극적으로 드러냅니다.",
+                "steps": [
+                    {"step": 1, "phase": "로우 앵글 스타트", "duration_sec": 2, "target_yaw_offset_deg": 0.0, "target_pitch_offset_deg": 0.0, "target_x": 0.0, "target_y": 0.18, "instruction": "카메라를 낮게 잡고 하단 전경에 맞춰 2초간 안정적으로 고정하세요."},
+                    {"step": 2, "phase": "수직 상승 & 부드러운 틸트업", "duration_sec": 6, "target_yaw_offset_deg": 0.0, "target_pitch_offset_deg": 11.0, "target_x": 0.0, "target_y": -0.14, "instruction": "초록 위쪽 화살표(↑)를 따라 카메라를 천천히 들어 올리며 +11° 틸트업하세요."},
+                    {"step": 3, "phase": "상단 전경 리빌 안착", "duration_sec": 2, "target_yaw_offset_deg": 0.0, "target_pitch_offset_deg": 12.0, "target_x": 0.0, "target_y": -0.16, "instruction": "주 피사체와 배경이 시원하게 열린 최종 구도를 2초간 유지하며 마무리하세요."}
+                ]
+            }
+        if profile_key == "PULLBACK_DRONIE":
+            return {
+                "id": "cinematic_pullback_dronie",
+                "motion_profile": "PULLBACK_DRONIE",
+                "name": "드로니 풀백 공간 확장",
+                "tag": tag,
+                "technique": "FORWARD",
+                "arrow_summary": "↙ 중앙 고정 뒤로 확장",
+                "reason": f"[{purp_disp}]에서 피사체와 {p_disp} 전체 분위기를 한 컷에 담는 대표 드로니 구도입니다. 피사체를 중앙에 둔 채 뒤로 물러나며 공간을 여세요.",
+                "steps": [
+                    {"step": 1, "phase": "피사체 근접 스타트", "duration_sec": 2, "target_yaw_offset_deg": 0.0, "target_pitch_offset_deg": 0.0, "target_x": 0.0, "target_y": 0.04, "instruction": f"'{s_disp}'을 화면 중앙에 크게 채우고 2초간 고정하세요."},
+                    {"step": 2, "phase": "뒤로 물러나며 살짝 상승", "duration_sec": 6, "target_yaw_offset_deg": 0.0, "target_pitch_offset_deg": 7.0, "target_x": 0.0, "target_y": -0.06, "instruction": "피사체를 중앙 원에 유지한 채 뒤로 천천히 물러나며 살짝(+7°) 틸트업하세요."},
+                    {"step": 3, "phase": "전체 풍경 확장 안착", "duration_sec": 2, "target_yaw_offset_deg": 0.0, "target_pitch_offset_deg": 8.0, "target_x": 0.0, "target_y": -0.08, "instruction": "피사체와 주변 풍경이 조화롭게 펼쳐진 구도를 2초간 유지해 마무리하세요."}
+                ]
+            }
+        # PUSH_IN
+        return {
+            "id": "cinematic_slow_push_in",
+            "motion_profile": "PUSH_IN",
+            "name": "슬로우 푸시인 (몰입 접근)",
+            "tag": tag,
+            "technique": "FORWARD",
+            "arrow_summary": "▲ 중앙 고정 천천히 전진",
+            "reason": f"[{purp_disp}]에서 시선을 '{s_disp}'로 강하게 집중시키는 안정적인 영화 오프닝 컷입니다. 화면 흔들림 없이 앞으로 천천히 다가가세요.",
+            "steps": [
+                {"step": 1, "phase": "원경 대칭 스타트", "duration_sec": 2, "target_yaw_offset_deg": 0.0, "target_pitch_offset_deg": 0.0, "target_x": 0.0, "target_y": 0.0, "instruction": f"'{s_disp}'을 중앙 원에 반듯하게 맞추고 2초간 고정하세요."},
+                {"step": 2, "phase": "부드러운 직진 푸시인", "duration_sec": 6, "target_yaw_offset_deg": 0.0, "target_pitch_offset_deg": -4.0, "target_x": 0.0, "target_y": 0.0, "instruction": "피사체를 중앙에 고정한 채 앞으로 일정한 속도로 천천히 다가가세요."},
+                {"step": 3, "phase": "클로즈업 마무리 안착", "duration_sec": 2, "target_yaw_offset_deg": 0.0, "target_pitch_offset_deg": -4.0, "target_x": 0.0, "target_y": 0.0, "instruction": "피사체가 선명하게 강조된 지점에서 2초간 정지해 마무리하세요."}
             ]
-        elif archetype == "beach":
-            return [
-                {
-                    "id": "beach_coast_panorama",
-                    "name": "해안선 파노라마 & 수평선 리빌",
-                    "tag": "해변 추천 #1",
-                    "technique": "PANORAMA",
-                    "arrow_summary": "→ ➔ ↑ ➔ ←",
-                    "reason": f"{p_disp}의 백사장과 파도 라인을 따라 우측으로 훑은 뒤 바다 수평선과 하늘로 끌어올리는 대표 항공 구도입니다.",
-                    "steps": [
-                        {"step": 1, "phase": "좌측 해안선 스타트", "duration_sec": 2, "target_yaw_offset_deg": 0.0, "target_pitch_offset_deg": 0.0, "target_x": -0.26, "target_y": 0.12, "instruction": "좌측 백사장과 파도 경계선에 맞춰 2초간 고정하세요."},
-                        {"step": 2, "phase": "우측 해안 와이드 패닝", "duration_sec": 3, "target_yaw_offset_deg": 28.0, "target_pitch_offset_deg": 0.0, "target_x": 0.24, "target_y": 0.08, "instruction": "우측 화살표(→)를 따라 해안선을 길게 훑으며 +28° 패닝하세요."},
-                        {"step": 3, "phase": "수평선·하늘 틸트업", "duration_sec": 3, "target_yaw_offset_deg": 30.0, "target_pitch_offset_deg": 14.0, "target_x": 0.22, "target_y": -0.20, "instruction": "위쪽 화살표(↑)를 따라 바다 너머 하늘(+14°)까지 시원하게 열어주세요."},
-                        {"step": 4, "phase": "좌측 수평선 밸런스 회수", "duration_sec": 3, "target_yaw_offset_deg": 10.0, "target_pitch_offset_deg": 5.0, "target_x": 0.0, "target_y": -0.04, "instruction": "좌측 화살표(←)로 중앙 수평선 균형점에 안착하며 마무리하세요."}
-                    ]
-                },
-                {
-                    "id": "beach_wave_diagonal",
-                    "name": "파도 전경 로우→하이 대각선 리빌",
-                    "tag": "브이로그 추천 #2",
-                    "technique": "DIAGONAL_REVEAL",
-                    "arrow_summary": "↗ ➔ → ➔ ↓",
-                    "reason": "근경 파도에서 대각선 위로 올라가 해변 전체를 시원하게 보여준 뒤 바다로 시선을 정리합니다.",
-                    "steps": [
-                        {"step": 1, "phase": "파도 근경 스타트", "duration_sec": 2, "target_yaw_offset_deg": 0.0, "target_pitch_offset_deg": 0.0, "target_x": -0.24, "target_y": 0.22, "instruction": "좌측 하단 파도 전경을 두고 2초간 시작하세요."},
-                        {"step": 2, "phase": "우상단 대각선 상승", "duration_sec": 3, "target_yaw_offset_deg": 20.0, "target_pitch_offset_deg": 12.0, "target_x": 0.12, "target_y": -0.14, "instruction": "대각선 화살표(→↑)를 따라 +20°/+12°로 바다 전경을 여세요."},
-                        {"step": 3, "phase": "우측 수평 확장", "duration_sec": 3, "target_yaw_offset_deg": 36.0, "target_pitch_offset_deg": 10.0, "target_x": 0.28, "target_y": -0.08, "instruction": "우측 화살표(→)를 따라 +36°까지 해변 끝을 연결하세요."},
-                        {"step": 4, "phase": "바다 하강 엔딩", "duration_sec": 3, "target_yaw_offset_deg": 32.0, "target_pitch_offset_deg": -2.0, "target_x": 0.16, "target_y": 0.12, "instruction": "아래쪽 화살표(↓)를 따라 바다색이 꽉 차게 내려와 마무리하세요."}
-                    ]
-                },
-                {
-                    "id": "beach_landmark_arc",
-                    "name": "해변 랜드마크 양방향 원호 전개",
-                    "tag": "시네마틱 #3",
-                    "technique": "LATERAL",
-                    "arrow_summary": "← ➔ ↑ ➔ →",
-                    "reason": "좌측 선회 → 상단 리빌 → 우측 전개로 바다와 랜드마크를 입체적으로 담습니다.",
-                    "steps": [
-                        {"step": 1, "phase": "랜드마크 중앙 락온", "duration_sec": 2, "target_yaw_offset_deg": 0.0, "target_pitch_offset_deg": 0.0, "target_x": 0.0, "target_y": 0.0, "instruction": f"'{s_disp}'을 중앙에 맞추고 2초간 고정하세요."},
-                        {"step": 2, "phase": "좌측 원호 이동", "duration_sec": 3, "target_yaw_offset_deg": -22.0, "target_pitch_offset_deg": 0.0, "target_x": -0.22, "target_y": 0.0, "instruction": "좌측 화살표(←)를 따라 -22° 부드럽게 선회하세요."},
-                        {"step": 3, "phase": "하늘 여백 틸트업", "duration_sec": 3, "target_yaw_offset_deg": -16.0, "target_pitch_offset_deg": 12.0, "target_x": -0.08, "target_y": -0.20, "instruction": "위쪽 화살표(↑)를 따라 +12° 시선을 올려 개방감을 더하세요."},
-                        {"step": 4, "phase": "우측 대칭 전개 엔딩", "duration_sec": 3, "target_yaw_offset_deg": 16.0, "target_pitch_offset_deg": 5.0, "target_x": 0.24, "target_y": -0.04, "instruction": "우측 화살표(→)를 따라 +16°까지 부드럽게 넘기며 마무리하세요."}
-                    ]
-                }
-            ]
-        elif archetype == "architecture":
-            return [
-                {
-                    "id": "arch_vertical_reveal",
-                    "name": "건축물 수직 리빌 & 좌우 입체 전개",
-                    "tag": "건축·캠퍼스 추천 #1",
-                    "technique": "FORWARD",
-                    "arrow_summary": "↑ ➔ → ➔ ←",
-                    "reason": f"{p_disp}의 건물 하단에서 꼭대기까지 수직 상승(↑)으로 웅장함을 드러낸 뒤 좌우 공간으로 확장하는 핵심 건축 구도입니다.",
-                    "steps": [
-                        {"step": 1, "phase": "건물 하단 대칭 스타트", "duration_sec": 2, "target_yaw_offset_deg": 0.0, "target_pitch_offset_deg": 0.0, "target_x": 0.0, "target_y": 0.22, "instruction": f"{p_disp} 건물 하단 중앙에 맞춰 2초간 정면 대칭을 잡으세요."},
-                        {"step": 2, "phase": "수직 틸트업 외관 리빌", "duration_sec": 3, "target_yaw_offset_deg": 0.0, "target_pitch_offset_deg": 15.0, "target_x": 0.0, "target_y": -0.22, "instruction": "초록 위쪽 화살표(↑)를 따라 건물 꼭대기와 하늘(+15°)까지 웅장하게 올리세요."},
-                        {"step": 3, "phase": "우측 주변 공간 확장", "duration_sec": 3, "target_yaw_offset_deg": 24.0, "target_pitch_offset_deg": 11.0, "target_x": 0.26, "target_y": -0.14, "instruction": "초록 우측 화살표(→)를 따라 +24° 오른쪽 캠퍼스·주변 공간을 연결하세요."},
-                        {"step": 4, "phase": "좌측 중앙 대칭 복귀", "duration_sec": 3, "target_yaw_offset_deg": -6.0, "target_pitch_offset_deg": 6.0, "target_x": 0.0, "target_y": -0.04, "instruction": "초록 좌측 화살표(←)를 따라 정갈한 정면 대칭 구도로 안착하며 마무리하세요."}
-                    ]
-                },
-                {
-                    "id": "arch_diagonal_approach",
-                    "name": "대각선 랜드마크 어프로치 & 하강",
-                    "tag": "홍보·기록 #2",
-                    "technique": "DIAGONAL_REVEAL",
-                    "arrow_summary": "↗ ➔ ← ➔ ↓",
-                    "reason": "전경(가로수·입구)에서 대각선 위로 건축물을 드러낸 뒤 반대쪽으로 훑어 내려오며 완성도를 높입니다.",
-                    "steps": [
-                        {"step": 1, "phase": "입구 전경 스타트", "duration_sec": 2, "target_yaw_offset_deg": 0.0, "target_pitch_offset_deg": 0.0, "target_x": -0.24, "target_y": 0.18, "instruction": "입구·가로수 전경을 좌측 하단에 걸고 2초간 시작하세요."},
-                        {"step": 2, "phase": "우상단 대각선 리빌", "duration_sec": 3, "target_yaw_offset_deg": 20.0, "target_pitch_offset_deg": 13.0, "target_x": 0.18, "target_y": -0.16, "instruction": "대각선 화살표(→↑)를 따라 +20°/+13°로 건물 본체를 드러내세요."},
-                        {"step": 3, "phase": "좌측 상단 파노라마", "duration_sec": 3, "target_yaw_offset_deg": -10.0, "target_pitch_offset_deg": 10.0, "target_x": -0.18, "target_y": -0.10, "instruction": "좌측 화살표(←)를 따라 건물 전체 파사드를 길게 훑어주세요."},
-                        {"step": 4, "phase": "중앙 정면 하강 엔딩", "duration_sec": 3, "target_yaw_offset_deg": -4.0, "target_pitch_offset_deg": 0.0, "target_x": 0.0, "target_y": 0.08, "instruction": "아래쪽 화살표(↓)를 따라 정면 시선으로 안정감 있게 내려와 마무리하세요."}
-                    ]
-                },
-                {
-                    "id": "arch_wide_z_sweep",
-                    "name": "좌→우→상단 와이드 공간 훑기",
-                    "tag": "전체 조망 #3",
-                    "technique": "LATERAL",
-                    "arrow_summary": "← ➔ → ➔ ↑",
-                    "reason": "좌측 끝에서 우측 끝까지 건물과 주변 동선을 전부 연결한 뒤 하늘로 여운을 남깁니다.",
-                    "steps": [
-                        {"step": 1, "phase": "중앙 기준 스타트", "duration_sec": 2, "target_yaw_offset_deg": 0.0, "target_pitch_offset_deg": 0.0, "target_x": 0.0, "target_y": 0.06, "instruction": "건물 중앙선에 수평을 맞추고 2초간 고정하세요."},
-                        {"step": 2, "phase": "좌측 날개 탐색", "duration_sec": 3, "target_yaw_offset_deg": -20.0, "target_pitch_offset_deg": 2.0, "target_x": -0.24, "target_y": 0.02, "instruction": "좌측 화살표(←)를 따라 -20° 왼쪽 구역까지 먼저 담아주세요."},
-                        {"step": 3, "phase": "우측 와이드 전환", "duration_sec": 3, "target_yaw_offset_deg": 22.0, "target_pitch_offset_deg": 4.0, "target_x": 0.24, "target_y": -0.02, "instruction": "우측 화살표(→)를 따라 +22° 오른쪽 구역까지 시원하게 가로지르세요."},
-                        {"step": 4, "phase": "상단 스카이라인 리빌", "duration_sec": 3, "target_yaw_offset_deg": 18.0, "target_pitch_offset_deg": 14.0, "target_x": 0.16, "target_y": -0.22, "instruction": "위쪽 화살표(↑)를 따라 +14° 하늘 방향으로 상승하며 마무리하세요."}
-                    ]
-                }
-            ]
-        elif archetype == "indoor":
-            return [
-                {
-                    "id": "indoor_spatial_scan",
-                    "name": "실내 공간 입체 스캔 (우→상→중앙)",
-                    "tag": "실내 추천 #1",
-                    "technique": "LATERAL",
-                    "arrow_summary": "→ ➔ ↑ ➔ ←",
-                    "reason": "좁은 실내에서도 답답하지 않도록 좌측에서 우측으로 공간을 펼친 뒤 상단 디테일을 비추고 중앙 피사체로 회수합니다.",
-                    "steps": [
-                        {"step": 1, "phase": "좌측 공간 스타트", "duration_sec": 2, "target_yaw_offset_deg": 0.0, "target_pitch_offset_deg": 0.0, "target_x": -0.24, "target_y": 0.10, "instruction": "좌측 공간 기준선에 맞춰 2초간 안정적으로 시작하세요."},
-                        {"step": 2, "phase": "우측 공간 패닝 전개", "duration_sec": 3, "target_yaw_offset_deg": 24.0, "target_pitch_offset_deg": 0.0, "target_x": 0.24, "target_y": 0.06, "instruction": "초록 우측 화살표(→)를 따라 오른쪽(+24°)으로 공간을 부드럽게 훑어주세요."},
-                        {"step": 3, "phase": "상단 디테일 틸트업", "duration_sec": 3, "target_yaw_offset_deg": 22.0, "target_pitch_offset_deg": 12.0, "target_x": 0.18, "target_y": -0.20, "instruction": "초록 위쪽 화살표(↑)를 따라 상단 공간·조명(+12°)으로 시선을 끌어올리세요."},
-                        {"step": 4, "phase": "주 피사체 중앙 회수", "duration_sec": 3, "target_yaw_offset_deg": 4.0, "target_pitch_offset_deg": 2.0, "target_x": 0.0, "target_y": 0.0, "instruction": "초록 좌측 화살표(←)를 따라 주 피사체 중앙 구도로 부드럽게 복귀해 마무리하세요."}
-                    ]
-                },
-                {
-                    "id": "indoor_diag_closeup",
-                    "name": "대각선 피사체 리빌 & 역패닝",
-                    "tag": "디테일 강조 #2",
-                    "technique": "DIAGONAL_REVEAL",
-                    "arrow_summary": "↗ ➔ ← ➔ ↓",
-                    "reason": "전경 소품에서 대각선 위로 주 피사체를 드러낸 뒤 반대쪽으로 부드럽게 정리하는 브이로그 컷입니다.",
-                    "steps": [
-                        {"step": 1, "phase": "전경 로우 스타트", "duration_sec": 2, "target_yaw_offset_deg": 0.0, "target_pitch_offset_deg": 0.0, "target_x": -0.22, "target_y": 0.18, "instruction": "좌측 하단 전경에서 2초간 고정해 시작하세요."},
-                        {"step": 2, "phase": "우상단 대각선 리빌", "duration_sec": 3, "target_yaw_offset_deg": 18.0, "target_pitch_offset_deg": 11.0, "target_x": 0.18, "target_y": -0.14, "instruction": "대각선 화살표(→↑)를 따라 +18°/+11°로 주 피사체를 드러내세요."},
-                        {"step": 3, "phase": "좌측 부드러운 역패닝", "duration_sec": 3, "target_yaw_offset_deg": -8.0, "target_pitch_offset_deg": 8.0, "target_x": -0.16, "target_y": -0.08, "instruction": "좌측 화살표(←)를 따라 -8° 방향으로 공간의 반대편을 연결하세요."},
-                        {"step": 4, "phase": "피사체 하강 집중 엔딩", "duration_sec": 3, "target_yaw_offset_deg": 0.0, "target_pitch_offset_deg": -2.0, "target_x": 0.0, "target_y": 0.08, "instruction": "아래쪽 화살표(↓)를 따라 정면 시선으로 안착하며 마무리하세요."}
-                    ]
-                },
-                {
-                    "id": "indoor_up_left_right",
-                    "name": "수직 리빌 후 좌·우 와이드 스윕",
-                    "tag": "입체 소개 #3",
-                    "technique": "FORWARD",
-                    "arrow_summary": "↑ ➔ ← ➔ →",
-                    "reason": "아래에서 위로 먼저 시선을 연 뒤 좌측과 우측 공간을 연속적으로 보여주는 인트로 컷입니다.",
-                    "steps": [
-                        {"step": 1, "phase": "하단 기준 스타트", "duration_sec": 2, "target_yaw_offset_deg": 0.0, "target_pitch_offset_deg": 0.0, "target_x": 0.0, "target_y": 0.18, "instruction": "피사체 하단을 중심으로 2초간 고정하세요."},
-                        {"step": 2, "phase": "수직 틸트업 리빌", "duration_sec": 3, "target_yaw_offset_deg": 0.0, "target_pitch_offset_deg": 13.0, "target_x": 0.0, "target_y": -0.20, "instruction": "위쪽 화살표(↑)를 따라 +13° 부드럽게 틸트업하세요."},
-                        {"step": 3, "phase": "좌측 공간 전개", "duration_sec": 3, "target_yaw_offset_deg": -20.0, "target_pitch_offset_deg": 8.0, "target_x": -0.22, "target_y": -0.08, "instruction": "좌측 화살표(←)를 따라 -20° 왼쪽 공간을 담아주세요."},
-                        {"step": 4, "phase": "우측 공간 마무리", "duration_sec": 3, "target_yaw_offset_deg": 18.0, "target_pitch_offset_deg": 4.0, "target_x": 0.22, "target_y": 0.0, "instruction": "우측 화살표(→)를 따라 +18° 오른쪽까지 연결하며 마무리하세요."}
-                    ]
-                }
-            ]
-        else:  # park_playground (놀이터 / 공원 / 광장)
-            return [
-                {
-                    "id": "park_reveal_sweep",
-                    "name": "놀이터·공원 공간 리빌 스위프",
-                    "tag": "놀이터·공원 추천 #1",
-                    "technique": "DIAGONAL_REVEAL",
-                    "arrow_summary": "↗ ➔ → ➔ ↓",
-                    "reason": f"{p_disp}의 놀이기구·전경에서 대각선 위로 공간 전체를 연 뒤, 우측 파노라마로 동선을 연결하고 주 피사체로 내려와 마감합니다.",
-                    "steps": [
-                        {"step": 1, "phase": "전경 로우 스타트", "duration_sec": 2, "target_yaw_offset_deg": 0.0, "target_pitch_offset_deg": 0.0, "target_x": -0.26, "target_y": 0.18, "instruction": f"{p_disp} 전경 요소(놀이기구·벤치·나무)를 좌측 하단에 두고 2초간 시작하세요."},
-                        {"step": 2, "phase": "우상단 대각선 공간 리빌", "duration_sec": 3, "target_yaw_offset_deg": 18.0, "target_pitch_offset_deg": 12.0, "target_x": 0.08, "target_y": -0.14, "instruction": "초록 대각선 화살표(→↑)를 따라 +18°/+12°로 공간 전체를 시원하게 여세요."},
-                        {"step": 3, "phase": "우측 와이드 공원 훑기", "duration_sec": 3, "target_yaw_offset_deg": 34.0, "target_pitch_offset_deg": 10.0, "target_x": 0.28, "target_y": -0.08, "instruction": "초록 우측 화살표(→)를 따라 +34°까지 공원·놀이터의 탁 트인 개방감을 연결하세요."},
-                        {"step": 4, "phase": "핵심 피사체 하강 엔딩", "duration_sec": 3, "target_yaw_offset_deg": 22.0, "target_pitch_offset_deg": -2.0, "target_x": 0.06, "target_y": 0.08, "instruction": "초록 아래쪽 화살표(↓)를 따라 주 피사체로 시선을 모아 깔끔하게 마무리하세요."}
-                    ]
-                },
-                {
-                    "id": "park_z_panorama",
-                    "name": "전경→우측→하늘→좌측 Z자 조망",
-                    "tag": "전체 분위기 #2",
-                    "technique": "PANORAMA",
-                    "arrow_summary": "→ ➔ ↑ ➔ ←",
-                    "reason": "좌→우 패닝으로 넓이를 보여주고, 틸트업으로 나무·하늘 개방감을 더한 뒤 좌측 역패닝으로 전체를 정리합니다.",
-                    "steps": [
-                        {"step": 1, "phase": "좌측 공원 스타트", "duration_sec": 2, "target_yaw_offset_deg": 0.0, "target_pitch_offset_deg": 0.0, "target_x": -0.24, "target_y": 0.10, "instruction": "좌측 기준점에 수평을 맞추고 2초간 고정하세요."},
-                        {"step": 2, "phase": "우측 넓은 공간 패닝", "duration_sec": 3, "target_yaw_offset_deg": 26.0, "target_pitch_offset_deg": 0.0, "target_x": 0.24, "target_y": 0.06, "instruction": "우측 화살표(→)를 따라 +26° 오른쪽으로 넓게 패닝하세요."},
-                        {"step": 3, "phase": "나무·하늘 상단 리빌", "duration_sec": 3, "target_yaw_offset_deg": 24.0, "target_pitch_offset_deg": 14.0, "target_x": 0.20, "target_y": -0.22, "instruction": "위쪽 화살표(↑)를 따라 +14° 상단 하늘과 나무 실루엣을 담아주세요."},
-                        {"step": 4, "phase": "좌측 전체 조망 회수", "duration_sec": 3, "target_yaw_offset_deg": -6.0, "target_pitch_offset_deg": 5.0, "target_x": -0.10, "target_y": -0.04, "instruction": "좌측 화살표(←)를 따라 전체 풍경이 한눈에 들어오게 돌아와 마무리하세요."}
-                    ]
-                },
-                {
-                    "id": "park_subject_orbit_mix",
-                    "name": "중심 피사체 원호 감싸기 & 역동 리빌",
-                    "tag": "역동 연출 #3",
-                    "technique": "ORBIT",
-                    "arrow_summary": "← ➔ ↓ ➔ →",
-                    "reason": f"'{s_disp}'을 중심으로 좌측 선회 → 로우앵글 하강 → 우측 상승으로 지루할 틈 없는 다방향 시네마틱 컷을 만듭니다.",
-                    "steps": [
-                        {"step": 1, "phase": "중심 피사체 락온", "duration_sec": 2, "target_yaw_offset_deg": 0.0, "target_pitch_offset_deg": 0.0, "target_x": 0.0, "target_y": 0.0, "instruction": f"'{s_disp}'을 중앙 원에 맞추고 2초간 고정하세요."},
-                        {"step": 2, "phase": "좌측 원호 선회", "duration_sec": 3, "target_yaw_offset_deg": -22.0, "target_pitch_offset_deg": 2.0, "target_x": -0.22, "target_y": -0.04, "instruction": "좌측 화살표(←)를 따라 -22° 왼쪽으로 부드럽게 호를 그리세요."},
-                        {"step": 3, "phase": "로우앵글 하강 전환", "duration_sec": 3, "target_yaw_offset_deg": -16.0, "target_pitch_offset_deg": -7.0, "target_x": -0.12, "target_y": 0.16, "instruction": "아래쪽 화살표(↓)를 따라 -7° 살짝 낮춰 현장감을 강조하세요."},
-                        {"step": 4, "phase": "우측 상승 역동 엔딩", "duration_sec": 3, "target_yaw_offset_deg": 16.0, "target_pitch_offset_deg": 8.0, "target_x": 0.22, "target_y": -0.10, "instruction": "우측 위 화살표(→↑)를 따라 +16°/+8°로 역동적으로 올라오며 마무리하세요."}
-                    ]
-                }
-            ]
+        }
 
+    def _build_purpose_composition_options(purpose_cat: str, place_label: str, purpose_label: str, subj_label: str):
+        order_map = {
+            "portrait_vlog": [
+                ("ORBIT_ARC", "인물·브이로그 #1"),
+                ("PULLBACK_DRONIE", "풍경 확장 #2"),
+                ("PUSH_IN", "감정 강조 #3"),
+            ],
+            "landscape_cinematic": [
+                ("LATERAL_SLIDE", "풍경 시네마틱 #1"),
+                ("LOW_TO_HIGH_REVEAL", "오프닝 리빌 #2"),
+                ("PULLBACK_DRONIE", "와이드 확장 #3"),
+            ],
+            "promo_arch": [
+                ("LOW_TO_HIGH_REVEAL", "건축·홍보 #1"),
+                ("ORBIT_ARC", "랜드마크 입체 #2"),
+                ("PUSH_IN", "정면 웅장함 #3"),
+            ],
+            "action_dynamic": [
+                ("ORBIT_ARC", "역동 오빗 #1"),
+                ("LATERAL_SLIDE", "측면 트래킹 #2"),
+                ("LOW_TO_HIGH_REVEAL", "다이내믹 리빌 #3"),
+            ],
+            "product_indoor": [
+                ("ORBIT_ARC", "소품·실내 #1"),
+                ("LATERAL_SLIDE", "수평 슬라이드 #2"),
+                ("PUSH_IN", "디테일 접근 #3"),
+            ],
+        }
+        picks = order_map.get(purpose_cat, order_map["landscape_cinematic"])
+        return [
+            _make_cinematic_plan(pk, tag, place_label, purpose_label, subj_label)
+            for pk, tag in picks
+        ]
+
+    purpose_category = _classify_purpose_category(c_purpose, c_notes, f"{c_location} {proj_title}")
     place_archetype = _classify_place_archetype(f"{c_location} {proj_title}", f"{scene_type_val} {summary_val}", f"{c_purpose} {c_notes}")
-    composition_options = _build_place_composition_options(place_archetype, c_location, c_purpose, name_val)
-
-    # Gemini가 다방향(2개 이상 방향 변화) 3~4단계 동선을 생성했으면 1번 플랜에 반영, 아니면 장소 맞춤 1번 플랜 사용
-    raw_steps = raw_parsed.get("guided_motion_steps")
-    validated_motion_steps = []
-    if isinstance(raw_steps, list) and len(raw_steps) >= 3:
-        for idx_s, st in enumerate(raw_steps[:4]):
-            if isinstance(st, dict):
-                validated_motion_steps.append({
-                    "step": idx_s + 1,
-                    "phase": str(st.get("phase") or f"{idx_s + 1}단계 구도 전개").strip(),
-                    "duration_sec": int(_clamp(st.get("duration_sec"), 2, 6, 3)),
-                    "target_yaw_offset_deg": round(_clamp(st.get("target_yaw_offset_deg"), -38.0, 38.0, 0.0), 1),
-                    "target_pitch_offset_deg": round(_clamp(st.get("target_pitch_offset_deg"), -15.0, 15.0, 0.0), 1),
-                    "target_x": round(_clamp(st.get("target_x"), -0.35, 0.35, target_x), 2),
-                    "target_y": round(_clamp(st.get("target_y"), -0.35, 0.35, target_y), 2),
-                    "instruction": str(st.get("instruction") or "초록 화살표 방향을 따라 부드럽게 카메라를 이동하세요.").strip()
-                })
-    # Gemini 동선이 너무 소심하거나(최대 각도 < 15°) 단조로우면 장소 맞춤 4단계 다방향 플랜으로 보강
-    has_rich_motion = (
-        len(validated_motion_steps) >= 3
-        and (
-            max(abs(s["target_yaw_offset_deg"]) for s in validated_motion_steps) >= 16.0
-            or max(abs(s["target_pitch_offset_deg"]) for s in validated_motion_steps) >= 10.0
-        )
-    )
-    if not has_rich_motion:
-        validated_motion_steps = composition_options[0]["steps"]
-    else:
-        composition_options[0]["steps"] = validated_motion_steps
+    composition_options = _build_purpose_composition_options(purpose_category, c_location, c_purpose, name_val)
+    validated_motion_steps = composition_options[0]["steps"]
+    # 1순위 목적 맞춤 구도의 기법과 하단 권장 동선(path_gen_res)을 1:1로 통일!
+    top_tech_id = composition_options[0]["technique"]
+    tech_rec["recommended_technique"] = top_tech_id
 
     # 기법별 독립 경로 또는 회전 가이드 생성
     start_lat_val = poi_lat if poi_lat else 37.5284000
@@ -1289,6 +1171,7 @@ def analyze_location_asset_keyframes(
         "guided_motion_steps": validated_motion_steps,
         "composition_options": composition_options,
         "place_archetype": place_archetype,
+        "purpose_category": purpose_category,
         "pre_video_analysis": {
             "detected_subjects": validated_subjects,
             "depth_layers": validated_depth,
@@ -1298,6 +1181,7 @@ def analyze_location_asset_keyframes(
             "guided_motion_steps": validated_motion_steps,
             "composition_options": composition_options,
             "place_archetype": place_archetype,
+            "purpose_category": purpose_category,
             "technique_recommendation": tech_rec,
             "recommended_path": path_gen_res
         }
@@ -1319,7 +1203,8 @@ def analyze_location_asset_keyframes(
         "recommended_path": path_gen_res,
         "guided_motion_steps": validated_motion_steps,
         "composition_options": composition_options,
-        "place_archetype": place_archetype
+        "place_archetype": place_archetype,
+        "purpose_category": purpose_category
     }
 
 

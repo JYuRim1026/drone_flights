@@ -85,6 +85,7 @@ class MobileService:
             "target_date": project.target_date or "2026-10-24",
             "target_time": project.target_time or "14:00 ~ 16:00",
             "scene_intent": project.shooting_purpose or project.scene_intent or "기본 시네마틱 촬영",
+            "shooting_purpose": project.shooting_purpose or project.scene_intent or "기본 시네마틱 촬영",
             "recommended_mode": project.recommended_composition or project.recommended_mode or "삼등분의 법칙 (Rule of Thirds)",
             "recommended_shutter": project.recommended_shutter or "1/50s",
             "recommended_nd_filter": project.recommended_nd_filter or "ND16",

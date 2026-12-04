@@ -893,24 +893,24 @@ body{margin:0;background:#080d16;color:#fff;font-family:system-ui,-apple-system,
     <button class="secondary" id="stop">카메라 종료</button>
   </div>
 
-  <!-- AI 장소·목적 맞춤 3가지 다방향 구도 코스 & 실시간 전개 HUD -->
+  <!-- AI 프로젝트 목적·장소 맞춤 3가지 시네마틱 구도 코스 & 실시간 전개 HUD -->
   <div id="guidedMotionHud" style="display:block; background:#0b1526; border:1px solid #1e3a5f; border-radius:12px; padding:10px 12px; margin-top:10px; color:#f8fafc; box-shadow:0 4px 12px rgba(0,0,0,0.35);">
     <div style="display:flex; justify-content:space-between; align-items:center; gap:6px; margin-bottom:7px; flex-wrap:wrap;">
-      <span style="font-size:11px; font-weight:800; color:#e2e8f0;">🎯 AI 맞춤 다방향 구도 코스 <span style="font-weight:600; color:#94a3b8;">(3가지 중 선택)</span></span>
-      <span id="gmArchetypeBadge" style="font-size:10px; font-weight:800; padding:2px 8px; border-radius:999px; background:#0f2942; color:#38bdf8; border:1px solid #1e3a5f;">장소 맞춤 분석</span>
+      <span style="font-size:11px; font-weight:800; color:#e2e8f0;">🎯 촬영 목적 맞춤 시네마틱 구도 <span style="font-weight:600; color:#94a3b8;">(3가지 중 선택)</span></span>
+      <span id="gmArchetypeBadge" style="font-size:10px; font-weight:800; padding:2px 8px; border-radius:999px; background:#0f2942; color:#38bdf8; border:1px solid #1e3a5f;">목적 맞춤 분석</span>
     </div>
     <div id="gmPlanSelector" class="gm-plan-tabs"></div>
     <div id="gmPlanReason" style="font-size:11px; color:#bfdbfe; background:rgba(30,58,138,0.28); border:1px solid #1e3a8a; border-radius:7px; padding:5px 8px; margin-bottom:8px; line-height:1.4; display:none;"></div>
 
     <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:6px; flex-wrap:wrap;">
-      <span id="gmStepBadge" style="font-size:11px; font-weight:800; padding:3px 9px; border-radius:999px; background:#1e3a8a; color:#bfdbfe;">🎬 STEP 1/4 · 스타트 구도 대기</span>
+      <span id="gmStepBadge" style="font-size:11px; font-weight:800; padding:3px 9px; border-radius:999px; background:#1e3a8a; color:#bfdbfe;">🎬 STEP 1/3 · 스타트 구도 대기</span>
       <span id="gmProgressPct" style="font-size:11px; font-weight:800; color:#38bdf8;">0%</span>
     </div>
     <div style="width:100%; height:6px; background:#1e293b; border-radius:999px; overflow:hidden; margin-bottom:7px;">
       <div id="gmProgressBar" style="width:0%; height:100%; background:linear-gradient(90deg, #10b981, #38bdf8); transition:width 0.12s linear;"></div>
     </div>
     <div id="gmInstructionText" style="font-size:12px; font-weight:600; color:#e2e8f0; line-height:1.45; margin-bottom:8px;">
-      원하는 구도 코스를 선택하고 초록색 스타트 구도에 맞춘 뒤 [● 촬영 시작]을 누르면 여러 방향의 화살표를 따라 실시간으로 안내합니다.
+      촬영 목적에 맞는 구도를 고르고 초록색 스타트 구도에 맞춘 뒤 [● 촬영 시작]을 누르세요.
     </div>
     <div id="gmStepPills" style="display:flex; gap:6px; flex-wrap:wrap;"></div>
   </div>
@@ -1002,19 +1002,22 @@ body{margin:0;background:#080d16;color:#fff;font-family:system-ui,-apple-system,
       </button>
     </div>
 
-    <!-- Phase 6: AI 스마트폰 보행 동선 비교 및 보정 카드 -->
+    <!-- Phase 6: AI 구도·보행 동선 비교 및 보정 카드 (선택 추천 구도와 1:1 연동) -->
     <div id="pathAnalysisCard" style="background:#0c1626; border:1px solid #1e3a5f; border-radius:10px; padding:12px; margin-bottom:12px;">
-      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
-        <strong style="font-size:13px; color:#38bdf8;">🧭 AI 보행 동선 분석 및 보정</strong>
+      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px; gap:6px; flex-wrap:wrap;">
+        <strong style="font-size:13px; color:#38bdf8;">🧭 AI 구도·보행 동선 분석 및 보정</strong>
         <span id="pathMatchBadge" style="font-size:11px; padding:2px 8px; border-radius:6px; background:#1e293b; color:#94a3b8; font-weight:700;">분석 대기 중</span>
+      </div>
+      <div id="pathSyncedPlanBanner" style="font-size:11px; color:#bae6fd; background:#0f2540; border:1px solid #1e3a5f; border-radius:6px; padding:5px 8px; margin-bottom:8px;">
+        🎬 적용 추천 구도: 선택 구도 자동 연동 중
       </div>
 
       <!-- 경로 시각화 미니 캔버스 -->
       <div style="background:#030712; border-radius:8px; border:1px solid #1f2937; padding:8px; text-align:center;">
         <canvas id="pathMiniCanvas" width="320" height="150" style="width:100%; max-width:320px; height:150px; display:block; margin:0 auto;"></canvas>
         <div style="display:flex; justify-content:center; gap:10px; font-size:10px; margin-top:6px; color:#94a3b8; flex-wrap:wrap;">
-          <span style="display:flex; align-items:center; gap:3px;"><span style="display:inline-block; width:10px; height:2px; background:#38bdf8; border-top:1px dashed #38bdf8;"></span>권장 경로</span>
-          <span style="display:flex; align-items:center; gap:3px;"><span style="display:inline-block; width:10px; height:2px; background:#facc15;"></span>실제 스마트폰(PHONE_GPS)</span>
+          <span style="display:flex; align-items:center; gap:3px;"><span style="display:inline-block; width:10px; height:2px; background:#38bdf8; border-top:1px dashed #38bdf8;"></span>권장 구도 동선</span>
+          <span style="display:flex; align-items:center; gap:3px;"><span style="display:inline-block; width:10px; height:2px; background:#facc15;"></span>실제 촬영 궤적</span>
           <span style="display:flex; align-items:center; gap:3px;"><span style="display:inline-block; width:10px; height:2px; background:#10b981;"></span>차기 보정 동선</span>
         </div>
       </div>
@@ -1250,14 +1253,15 @@ async function initProject() {
       resolvedProjectId = data.project_id || data.id || 1;
       currentProjectData = data;
       projectBanner.classList.add('active');
-      projectCodeText.textContent = `🔗 프로젝트: ${data.title} (${data.project_code || 'ID: ' + resolvedProjectId})`;
+      const rawPurpose = data.scene_intent || data.shooting_purpose || data.recommended_mode || '';
+      projectCodeText.textContent = `🔗 ${data.title}${rawPurpose ? ' · 목적: ' + rawPurpose : ''} (${data.project_code || 'ID: ' + resolvedProjectId})`;
       
-      // 장소·목적 맞춤형 3가지 다방향 구도 코스 자동 세팅 (사전 스캔 결과가 아직 없을 때)
+      // 사용자가 입력한 촬영 목적(scene_intent/shooting_purpose) 1순위 기반 3가지 시네마틱 구도 자동 세팅
       if (!hasUserSelectedPlan && !hasServerCompositionOptions) {
         const placeLabel = data.place_name || data.title || '';
-        const purposeLabel = data.shooting_purpose || data.recommended_mode || currentPurpose || '';
+        const purposeLabel = rawPurpose || currentPurpose || '';
         const built = buildPlaceCompositionOptions(placeLabel, purposeLabel);
-        setCompositionOptions(built.options, 0, built.archetype, false);
+        setCompositionOptions(built.options, 0, built.purposeCategory, false);
       }
 
       fetchShootingSummary(resolvedProjectId);
@@ -1297,7 +1301,7 @@ async function fetchNextRoundRecommendation(projectId) {
     const res = await fetch(`/api/mobile/projects/${projectId}/paths/next-recommendation${queryToken}`, { headers });
     if (res.ok) {
       const data = await res.json();
-      if (data.recommended_waypoints && data.recommended_waypoints.length > 0) {
+      if (data.recommended_waypoints && data.recommended_waypoints.length > 0 && (!activeCompositionOptions || activeCompositionOptions.length === 0)) {
         activeRecommendedWaypoints = data.recommended_waypoints;
       }
       if (data.is_inherited_from_previous) {
@@ -1736,12 +1740,13 @@ let lockedTargetHeading = null;
 let lockedTargetPitch = null;
 
 // ==========================================
-// 7-1. AI 장소·목적별 3가지 다방향 구도 코스 & 실시간 SVG 동선 전개 엔진
+// 7-1. AI 프로젝트 목적·장소 맞춤 5대 시네마틱 구도 & 실시간 모션/동선 1:1 통합 엔진
 // ==========================================
 let activeGuidedMotionSteps = [];
 let activeCompositionOptions = [];
 let activeCompositionPlanIdx = 0;
-let activePlaceArchetype = 'park_playground';
+let activePlaceArchetype = 'landscape_cinematic';
+let activePurposeLabelText = '';
 let hasUserSelectedPlan = false;
 let hasServerCompositionOptions = false;
 let guidedMotionTimerId = null;
@@ -1753,341 +1758,310 @@ let guidedMotionCompleted = false;
 let guidedGreenTicks = 0;
 let guidedTotalTicks = 0;
 let lastComputedAlignmentScore = 92;
+let recordedMotionTrack = [];
 
-const ARCHETYPE_BADGE_MAP = {
-  waterside: '🌊 강변·호수 맞춤',
-  beach: '🏖️ 해변·바다 맞춤',
-  architecture: '🏛️ 건축·캠퍼스 맞춤',
-  indoor: '🏠 실내 공간 맞춤',
-  park_playground: '🎡 놀이터·공원 맞춤'
+const PURPOSE_BADGE_MAP = {
+  portrait_vlog: '🎬 목적: 인물·브이로그',
+  landscape_cinematic: '🌄 목적: 풍경 시네마틱',
+  promo_arch: '🏛️ 목적: 건축·홍보',
+  action_dynamic: '⚡ 목적: 역동·액션',
+  product_indoor: '✨ 목적: 소품·실내',
+  waterside: '🌄 목적: 풍경 시네마틱',
+  beach: '🌄 목적: 풍경 시네마틱',
+  architecture: '🏛️ 목적: 건축·홍보',
+  indoor: '✨ 목적: 소품·실내',
+  park_playground: '⚡ 목적: 역동·공원'
 };
 
-function classifyPlaceArchetype(placeText = '', purposeText = '') {
-  const txt = `${placeText} ${purposeText}`.toLowerCase();
-  if (/해운대|바다|해변|해수욕장|광안리|오션|제주|beach|ocean|sea|coast/.test(txt)) return 'beach';
-  if (/한강|강변|호수|동탄호수|천변|수변|하천|강물|river|lake|waterside|water/.test(txt)) return 'waterside';
-  if (/대학|여대|캠퍼스|학교|건물|빌딩|타워|문화재|성당|궁|다리|architecture|building|campus|city|도심/.test(txt)) return 'architecture';
-  if (/실내|방|집|거실|카페|스튜디오|사무실|내부|교실|indoor|room|home|cafe|studio/.test(txt)) return 'indoor';
-  return 'park_playground';
+function classifyPurposeCategory(purposeText = '', placeText = '') {
+  const pComb = String(purposeText || '').toLowerCase();
+  if (/역동|액션|스포츠|러닝|추격|다이내믹|놀이터|활동|스피드|orbit|action/.test(pComb)) return 'action_dynamic';
+  if (/소품|제품|음식|리뷰|실내|카페|인테리어|테스트|테이블|클로즈업|indoor|product/.test(pComb)) return 'product_indoor';
+  if (/홍보|상업|건축|건물|캠퍼스|학교|시설|점검|연구|교육|부동산|행사|이벤트|문화재|소개|대학|arch|promo/.test(pComb)) return 'promo_arch';
+  if (/인물|브이로그|vlog|가족|아이|커플|사람|셀피|일상|추억|portrait/.test(pComb)) return 'portrait_vlog';
+  if (/풍경|경관|여행|자연|일몰|석양|노을|야경|힐링|바다|호수|강변|시네마틱|창작|취미|landscape|panorama|thirds/.test(pComb)) return 'landscape_cinematic';
+
+  const pl = String(placeText || '').toLowerCase();
+  if (/실내|방|집|거실|카페|스튜디오|사무실/.test(pl)) return 'product_indoor';
+  if (/대학|여대|캠퍼스|학교|건물|타워|문화재|궁/.test(pl)) return 'promo_arch';
+  if (/놀이터|운동장|광장/.test(pl)) return 'action_dynamic';
+  return 'landscape_cinematic';
+}
+
+function makeCinematicPlan(profileKey, tag, placeName = '', purposeText = '') {
+  const pDisp = (placeName && String(placeName).trim()) ? String(placeName).trim() : '현장';
+  const purpDisp = (purposeText && String(purposeText).trim()) ? String(purposeText).trim() : '시네마틱 촬영';
+
+  if (profileKey === 'ORBIT_ARC') {
+    return {
+      id: 'cinematic_orbit_arc',
+      motion_profile: 'ORBIT_ARC',
+      name: '피사체 락온 원호 오빗',
+      tag,
+      technique: 'ORBIT',
+      arrow_summary: '↺ 중앙 고정 · 원호 이동',
+      walking_hint: `🌀 [피사체 락온 원호 오빗] 피사체를 중앙 원에 고정한 채 옆으로 반원 이동`,
+      reason: `[${purpDisp}]에 최적화된 드론 POI 컷입니다. 피사체를 정중앙 원에 계속 고정한 채 옆으로 반원을 그리며 이동하면 배경만 스르륵 돌아 입체감이 살아납니다.`,
+      steps: [
+        { step: 1, phase: '피사체 중앙 락온', duration_sec: 2, target_yaw_offset_deg: 0, target_pitch_offset_deg: 0, target_x: 0.0, target_y: 0.0, instruction: '주 피사체를 정중앙 원 안에 맞추고 2초간 안정적으로 고정하세요.' },
+        { step: 2, phase: '피사체 중심 원호 오빗', duration_sec: 6, target_yaw_offset_deg: -16, target_pitch_offset_deg: 0, target_x: 0.0, target_y: 0.0, instruction: '피사체를 정중앙 원에 계속 잡아둔 채, 몸(또는 손)을 오른쪽으로 천천히 원호 이동하세요.' },
+        { step: 3, phase: '원호 마무리 안착', duration_sec: 2, target_yaw_offset_deg: -18, target_pitch_offset_deg: 0, target_x: 0.0, target_y: 0.0, instruction: '피사체가 중앙에 선명히 담긴 상태에서 2초간 정지해 깔끔하게 마무리하세요.' }
+      ]
+    };
+  }
+  if (profileKey === 'LATERAL_SLIDE') {
+    return {
+      id: 'cinematic_lateral_slide',
+      motion_profile: 'LATERAL_SLIDE',
+      name: '삼분할 수평 슬라이드',
+      tag,
+      technique: 'LATERAL',
+      arrow_summary: '━━→ 정면 유지 옆이동',
+      walking_hint: `🎞️ [삼분할 수평 슬라이드] 카메라 정면을 유지한 채 오른쪽으로 수평 옆이동`,
+      reason: `[${purpDisp}]에서 ${pDisp}의 공간 깊이감을 살리는 슬라이더 컷입니다. 카메라 고개를 돌리지 말고 정면을 본 채 옆으로 미끄러지듯 이동하세요.`,
+      steps: [
+        { step: 1, phase: '좌측 삼분할 스타트', duration_sec: 2, target_yaw_offset_deg: 0, target_pitch_offset_deg: 0, target_x: -0.16, target_y: 0.0, instruction: `${pDisp} 피사체를 좌측 삼분할선에 맞추고 2초간 고정하세요.` },
+        { step: 2, phase: '정면 유지 수평 슬라이드', duration_sec: 6, target_yaw_offset_deg: 6, target_pitch_offset_deg: 0, target_x: 0.14, target_y: 0.0, instruction: '고개를 돌리지 말고 카메라 정면을 유지한 채 팔(또는 걸음)을 오른쪽으로 수평 슬라이드하세요.' },
+        { step: 3, phase: '우측 삼분할 안착', duration_sec: 2, target_yaw_offset_deg: 8, target_pitch_offset_deg: 0, target_x: 0.16, target_y: 0.0, instruction: '우측 삼분할 균형점에서 2초간 흔들림 없이 멈춰 여운을 남기세요.' }
+      ]
+    };
+  }
+  if (profileKey === 'LOW_TO_HIGH_REVEAL') {
+    return {
+      id: 'cinematic_low_to_high',
+      motion_profile: 'LOW_TO_HIGH_REVEAL',
+      name: '로우→하이 시네마틱 리빌',
+      tag,
+      technique: 'DIAGONAL_REVEAL',
+      arrow_summary: '↑ 천천히 상승 리빌',
+      walking_hint: `🌅 [로우→하이 리빌] 낮게 시작했다가 위로 천천히 들어 올리며 +11° 틸트업`,
+      reason: `[${purpDisp}] 오프닝에 딱 맞는 컷입니다. 낮은 전경에서 시작해 위로 천천히 들어 올리며 ${pDisp}의 피사체와 배경을 영화처럼 드러냅니다.`,
+      steps: [
+        { step: 1, phase: '로우 앵글 스타트', duration_sec: 2, target_yaw_offset_deg: 0, target_pitch_offset_deg: 0, target_x: 0.0, target_y: 0.16, instruction: '카메라를 낮게 잡고 하단 전경에 맞춰 2초간 안정적으로 고정하세요.' },
+        { step: 2, phase: '수직 상승 & 틸트업 리빌', duration_sec: 6, target_yaw_offset_deg: 0, target_pitch_offset_deg: 11, target_x: 0.0, target_y: -0.14, instruction: '초록 위쪽 화살표(↑)를 따라 카메라를 천천히 들어 올리며 +11° 틸트업하세요.' },
+        { step: 3, phase: '상단 전경 리빌 안착', duration_sec: 2, target_yaw_offset_deg: 0, target_pitch_offset_deg: 12, target_x: 0.0, target_y: -0.16, instruction: '주 피사체와 배경이 시원하게 열린 구도를 2초간 정지해 마무리하세요.' }
+      ]
+    };
+  }
+  if (profileKey === 'PULLBACK_DRONIE') {
+    return {
+      id: 'cinematic_pullback_dronie',
+      motion_profile: 'PULLBACK_DRONIE',
+      name: '드로니 풀백 공간 확장',
+      tag,
+      technique: 'FORWARD',
+      arrow_summary: '↙ 중앙 고정 뒤로 확장',
+      walking_hint: `🚀 [드로니 풀백] 피사체를 중앙에 고정한 채 뒤로 천천히 물러나며 살짝 틸트업`,
+      reason: `[${purpDisp}]에서 피사체와 ${pDisp} 전체 분위기를 한 컷에 담는 드로니 구도입니다. 피사체를 중앙에 둔 채 뒤로 물러나며 공간을 넓히세요.`,
+      steps: [
+        { step: 1, phase: '피사체 근접 스타트', duration_sec: 2, target_yaw_offset_deg: 0, target_pitch_offset_deg: 0, target_x: 0.0, target_y: 0.04, instruction: '주 피사체를 화면 중앙에 크게 채우고 2초간 고정하세요.' },
+        { step: 2, phase: '뒤로 물러나며 공간 확장', duration_sec: 6, target_yaw_offset_deg: 0, target_pitch_offset_deg: 7, target_x: 0.0, target_y: -0.06, instruction: '피사체를 중앙 원에 유지한 채 뒤로 천천히 물러나며 살짝(+7°) 틸트업하세요.' },
+        { step: 3, phase: '전체 풍경 확장 안착', duration_sec: 2, target_yaw_offset_deg: 0, target_pitch_offset_deg: 8, target_x: 0.0, target_y: -0.08, instruction: '피사체와 주변 풍경이 시원하게 펼쳐진 구도를 2초간 유지해 마무리하세요.' }
+      ]
+    };
+  }
+  // PUSH_IN
+  return {
+    id: 'cinematic_slow_push_in',
+    motion_profile: 'PUSH_IN',
+    name: '슬로우 푸시인 (몰입 접근)',
+    tag,
+    technique: 'FORWARD',
+    arrow_summary: '▲ 중앙 고정 천천히 전진',
+    walking_hint: `🎯 [슬로우 푸시인] 피사체를 중앙에 고정한 채 앞으로 일정하게 천천히 전진`,
+    reason: `[${purpDisp}]에서 시선을 피사체로 집중시키는 안정적인 영화 오프닝 컷입니다. 흔들림 없이 앞으로 천천히 다가가세요.`,
+    steps: [
+      { step: 1, phase: '원경 대칭 스타트', duration_sec: 2, target_yaw_offset_deg: 0, target_pitch_offset_deg: 0, target_x: 0.0, target_y: 0.0, instruction: '주 피사체를 중앙 원에 반듯하게 맞추고 2초간 고정하세요.' },
+      { step: 2, phase: '부드러운 직진 푸시인', duration_sec: 6, target_yaw_offset_deg: 0, target_pitch_offset_deg: -4, target_x: 0.0, target_y: 0.0, instruction: '피사체를 정중앙에 고정한 채 앞으로 일정한 속도로 천천히 다가가세요.' },
+      { step: 3, phase: '클로즈업 마무리 안착', duration_sec: 2, target_yaw_offset_deg: 0, target_pitch_offset_deg: -4, target_x: 0.0, target_y: 0.0, instruction: '피사체가 선명하게 강조된 지점에서 2초간 정지해 마무리하세요.' }
+    ]
+  };
 }
 
 function buildPlaceCompositionOptions(placeName = '', purposeText = '') {
-  const archetype = classifyPlaceArchetype(placeName, purposeText);
-  const pDisp = (placeName && String(placeName).trim()) ? String(placeName).trim() : '현장 장소';
+  const purposeCategory = classifyPurposeCategory(purposeText, placeName);
+  const orderMap = {
+    portrait_vlog: [
+      ['ORBIT_ARC', '인물·브이로그 #1'],
+      ['PULLBACK_DRONIE', '풍경 확장 #2'],
+      ['PUSH_IN', '감정 강조 #3']
+    ],
+    landscape_cinematic: [
+      ['LATERAL_SLIDE', '풍경 시네마틱 #1'],
+      ['LOW_TO_HIGH_REVEAL', '오프닝 리빌 #2'],
+      ['PULLBACK_DRONIE', '와이드 확장 #3']
+    ],
+    promo_arch: [
+      ['LOW_TO_HIGH_REVEAL', '건축·홍보 #1'],
+      ['ORBIT_ARC', '랜드마크 입체 #2'],
+      ['PUSH_IN', '정면 웅장함 #3']
+    ],
+    action_dynamic: [
+      ['ORBIT_ARC', '역동 오빗 #1'],
+      ['LATERAL_SLIDE', '측면 트래킹 #2'],
+      ['LOW_TO_HIGH_REVEAL', '다이내믹 리빌 #3']
+    ],
+    product_indoor: [
+      ['ORBIT_ARC', '소품·실내 #1'],
+      ['LATERAL_SLIDE', '수평 슬라이드 #2'],
+      ['PUSH_IN', '디테일 접근 #3']
+    ]
+  };
+  const picks = orderMap[purposeCategory] || orderMap.landscape_cinematic;
+  const options = picks.map(([pk, tag]) => makeCinematicPlan(pk, tag, placeName, purposeText));
+  return { archetype: purposeCategory, purposeCategory, options };
+}
 
-  let options = [];
-  if (archetype === 'waterside') {
-    options = [
-      {
-        id: 'waterside_wide_sweep',
-        name: '강변·호수 수변 와이드 스위프',
-        tag: '강변 추천 #1',
-        technique: 'PANORAMA',
-        arrow_summary: '→ ➔ ↑ ➔ ←',
-        reason: `${pDisp}의 수평선을 따라 우측으로 시원하게 연 뒤, 하늘·반영을 틸트업으로 담고 좌측으로 회수하는 시네마틱 수변 구도입니다.`,
-        steps: [
-          { step: 1, phase: '좌측 수변 스타트', duration_sec: 2, target_yaw_offset_deg: 0, target_pitch_offset_deg: 0, target_x: -0.26, target_y: 0.12, instruction: `${pDisp} 수변선 좌측 기준점에 맞춰 2초간 수평을 고정하세요.` },
-          { step: 2, phase: '우측 수변 와이드 패닝', duration_sec: 3, target_yaw_offset_deg: 26, target_pitch_offset_deg: 0, target_x: 0.24, target_y: 0.08, instruction: '초록 우측 화살표(→)를 따라 물결과 산책로를 +26° 넓게 훑어주세요.' },
-          { step: 3, phase: '하늘·스카이라인 틸트업', duration_sec: 3, target_yaw_offset_deg: 26, target_pitch_offset_deg: 13, target_x: 0.22, target_y: -0.20, instruction: '초록 위쪽 화살표(↑)를 따라 물 위 하늘과 원경(+13°)으로 시선을 여세요.' },
-          { step: 4, phase: '좌측 수변 밸런스 회수', duration_sec: 3, target_yaw_offset_deg: 8, target_pitch_offset_deg: 5, target_x: -0.02, target_y: -0.04, instruction: '초록 좌측 화살표(←)를 따라 중앙 균형점으로 돌아오며 마무리하세요.' }
-        ]
-      },
-      {
-        id: 'waterside_diagonal_reveal',
-        name: '물결 전경 → 대각선 리빌 & 하강',
-        tag: '감성 브이로그 #2',
-        technique: 'DIAGONAL_REVEAL',
-        arrow_summary: '↗ ➔ → ➔ ↓',
-        reason: '근경(수변 데크·난간)에서 대각선 위로 탁 트인 물길 전체를 드러낸 뒤, 우측 확장 후 물결로 내려와 여운을 남깁니다.',
-        steps: [
-          { step: 1, phase: '수변 전경 로우 스타트', duration_sec: 2, target_yaw_offset_deg: 0, target_pitch_offset_deg: 0, target_x: -0.24, target_y: 0.20, instruction: '좌측 하단 수변 전경(난간·산책로)을 두고 2초간 고정하세요.' },
-          { step: 2, phase: '우상단 대각선 리빌', duration_sec: 3, target_yaw_offset_deg: 18, target_pitch_offset_deg: 11, target_x: 0.12, target_y: -0.14, instruction: '초록 대각선 화살표(→↑)를 따라 +18°/+11°로 수변 풍경을 시원하게 여세요.' },
-          { step: 3, phase: '우측 물길 수평 확장', duration_sec: 3, target_yaw_offset_deg: 34, target_pitch_offset_deg: 9, target_x: 0.28, target_y: -0.08, instruction: '초록 우측 화살표(→)를 따라 +34°까지 물길 끝을 연결하세요.' },
-          { step: 4, phase: '수면 하강 여운 엔딩', duration_sec: 3, target_yaw_offset_deg: 28, target_pitch_offset_deg: -2, target_x: 0.14, target_y: 0.14, instruction: '초록 아래쪽 화살표(↓)를 따라 물빛이 꽉 차게 내려와 마무리하세요.' }
-        ]
-      },
-      {
-        id: 'waterside_s_arc',
-        name: '강변 S자 입체 선회 (좌→상→우)',
-        tag: '역동 드론감 #3',
-        technique: 'LATERAL',
-        arrow_summary: '← ➔ ↑ ➔ →',
-        reason: '좌측 선회 → 상단 리빌 → 우측 와이드 전개로 수변의 입체감과 공간감을 극대화합니다.',
-        steps: [
-          { step: 1, phase: '중앙 수변 락온', duration_sec: 2, target_yaw_offset_deg: 0, target_pitch_offset_deg: 0, target_x: 0.0, target_y: 0.06, instruction: '중심 수변 풍경을 프레임 중앙에 맞추고 2초간 고정하세요.' },
-          { step: 2, phase: '좌측 수변 원호 선회', duration_sec: 3, target_yaw_offset_deg: -20, target_pitch_offset_deg: 2, target_x: -0.24, target_y: 0.02, instruction: '초록 좌측 화살표(←)를 따라 -20° 왼쪽 물가 풍경을 담아주세요.' },
-          { step: 3, phase: '상단 파노라마 리빌', duration_sec: 3, target_yaw_offset_deg: -14, target_pitch_offset_deg: 13, target_x: -0.10, target_y: -0.20, instruction: '초록 위쪽 화살표(↑)를 따라 +13° 시선을 들어 탁 트인 개방감을 주세요.' },
-          { step: 4, phase: '우측 반대편 스윕 엔딩', duration_sec: 3, target_yaw_offset_deg: 18, target_pitch_offset_deg: 6, target_x: 0.24, target_y: -0.06, instruction: '초록 우측 화살표(→)를 따라 +18° 반대쪽 수변까지 넘기며 마무리하세요.' }
-        ]
-      }
-    ];
-  } else if (archetype === 'beach') {
-    options = [
-      {
-        id: 'beach_horizon_sweep',
-        name: '해안선 파노라마 & 수평선 리빌',
-        tag: '해변 추천 #1',
-        technique: 'PANORAMA',
-        arrow_summary: '→ ➔ ↑ ➔ ←',
-        reason: `${pDisp}의 백사장과 파도를 우측으로 길게 훑은 뒤, 수평선 너머 하늘로 틸트업하여 바다 스케일을 살립니다.`,
-        steps: [
-          { step: 1, phase: '좌측 해안선 스타트', duration_sec: 2, target_yaw_offset_deg: 0, target_pitch_offset_deg: 0, target_x: -0.26, target_y: 0.12, instruction: '좌측 백사장과 파도 경계선에 맞춰 2초간 고정하세요.' },
-          { step: 2, phase: '우측 해안 와이드 패닝', duration_sec: 3, target_yaw_offset_deg: 28, target_pitch_offset_deg: 0, target_x: 0.24, target_y: 0.08, instruction: '초록 우측 화살표(→)를 따라 해안선을 길게 훑으며 +28° 패닝하세요.' },
-          { step: 3, phase: '수평선·하늘 틸트업', duration_sec: 3, target_yaw_offset_deg: 30, target_pitch_offset_deg: 14, target_x: 0.22, target_y: -0.20, instruction: '초록 위쪽 화살표(↑)를 따라 바다 너머 하늘(+14°)까지 열어주세요.' },
-          { step: 4, phase: '좌측 수평선 밸런스 회수', duration_sec: 3, target_yaw_offset_deg: 10, target_pitch_offset_deg: 5, target_x: 0.0, target_y: -0.04, instruction: '초록 좌측 화살표(←)로 중앙 수평선 균형점에 안착하며 마무리하세요.' }
-        ]
-      },
-      {
-        id: 'beach_wave_diagonal',
-        name: '파도 전경 로우→하이 대각선 리빌',
-        tag: '브이로그 #2',
-        technique: 'DIAGONAL_REVEAL',
-        arrow_summary: '↗ ➔ → ➔ ↓',
-        reason: '근경 파도에서 대각선 위로 올라가 해변 전체를 시원하게 보여준 뒤 바다로 시선을 정리합니다.',
-        steps: [
-          { step: 1, phase: '파도 근경 스타트', duration_sec: 2, target_yaw_offset_deg: 0, target_pitch_offset_deg: 0, target_x: -0.24, target_y: 0.22, instruction: '좌측 하단 파도 전경을 두고 2초간 시작하세요.' },
-          { step: 2, phase: '우상단 대각선 상승', duration_sec: 3, target_yaw_offset_deg: 20, target_pitch_offset_deg: 12, target_x: 0.12, target_y: -0.14, instruction: '대각선 화살표(→↑)를 따라 +20°/+12°로 바다 전경을 여세요.' },
-          { step: 3, phase: '우측 수평 확장', duration_sec: 3, target_yaw_offset_deg: 36, target_pitch_offset_deg: 10, target_x: 0.28, target_y: -0.08, instruction: '우측 화살표(→)를 따라 +36°까지 해변 끝을 연결하세요.' },
-          { step: 4, phase: '바다 하강 엔딩', duration_sec: 3, target_yaw_offset_deg: 32, target_pitch_offset_deg: -2, target_x: 0.16, target_y: 0.12, instruction: '아래쪽 화살표(↓)를 따라 바다색이 꽉 차게 내려와 마무리하세요.' }
-        ]
-      },
-      {
-        id: 'beach_landmark_arc',
-        name: '해변 랜드마크 양방향 원호 전개',
-        tag: '시네마틱 #3',
-        technique: 'LATERAL',
-        arrow_summary: '← ➔ ↑ ➔ →',
-        reason: '좌측 선회 → 상단 리빌 → 우측 전개로 바다와 랜드마크를 입체적으로 담습니다.',
-        steps: [
-          { step: 1, phase: '랜드마크 중앙 락온', duration_sec: 2, target_yaw_offset_deg: 0, target_pitch_offset_deg: 0, target_x: 0.0, target_y: 0.0, instruction: '주 피사체를 중앙에 맞추고 2초간 고정하세요.' },
-          { step: 2, phase: '좌측 원호 이동', duration_sec: 3, target_yaw_offset_deg: -22, target_pitch_offset_deg: 0, target_x: -0.22, target_y: 0.0, instruction: '좌측 화살표(←)를 따라 -22° 부드럽게 선회하세요.' },
-          { step: 3, phase: '하늘 여백 틸트업', duration_sec: 3, target_yaw_offset_deg: -16, target_pitch_offset_deg: 12, target_x: -0.08, target_y: -0.20, instruction: '위쪽 화살표(↑)를 따라 +12° 시선을 올려 개방감을 더하세요.' },
-          { step: 4, phase: '우측 대칭 전개 엔딩', duration_sec: 3, target_yaw_offset_deg: 16, target_pitch_offset_deg: 5, target_x: 0.24, target_y: -0.04, instruction: '우측 화살표(→)를 따라 +16°까지 부드럽게 넘기며 마무리하세요.' }
-        ]
-      }
-    ];
-  } else if (archetype === 'architecture') {
-    options = [
-      {
-        id: 'arch_vertical_reveal',
-        name: '건축물 수직 리빌 & 좌우 입체 전개',
-        tag: '건축·캠퍼스 #1',
-        technique: 'FORWARD',
-        arrow_summary: '↑ ➔ → ➔ ←',
-        reason: `${pDisp}의 건물 하단에서 꼭대기까지 수직 상승(↑)으로 웅장함을 드러낸 뒤 좌우 공간으로 확장하는 핵심 건축 구도입니다.`,
-        steps: [
-          { step: 1, phase: '건물 하단 대칭 스타트', duration_sec: 2, target_yaw_offset_deg: 0, target_pitch_offset_deg: 0, target_x: 0.0, target_y: 0.22, instruction: `${pDisp} 건물 하단 중앙에 맞춰 2초간 정면 대칭을 잡으세요.` },
-          { step: 2, phase: '수직 틸트업 외관 리빌', duration_sec: 3, target_yaw_offset_deg: 0, target_pitch_offset_deg: 15, target_x: 0.0, target_y: -0.22, instruction: '초록 위쪽 화살표(↑)를 따라 건물 꼭대기와 하늘(+15°)까지 올리세요.' },
-          { step: 3, phase: '우측 주변 공간 확장', duration_sec: 3, target_yaw_offset_deg: 24, target_pitch_offset_deg: 11, target_x: 0.26, target_y: -0.14, instruction: '초록 우측 화살표(→)를 따라 +24° 오른쪽 캠퍼스·주변 공간을 연결하세요.' },
-          { step: 4, phase: '좌측 중앙 대칭 복귀', duration_sec: 3, target_yaw_offset_deg: -6, target_pitch_offset_deg: 6, target_x: 0.0, target_y: -0.04, instruction: '초록 좌측 화살표(←)를 따라 정면 대칭 구도로 안착하며 마무리하세요.' }
-        ]
-      },
-      {
-        id: 'arch_diagonal_approach',
-        name: '대각선 랜드마크 어프로치 & 하강',
-        tag: '홍보·기록 #2',
-        technique: 'DIAGONAL_REVEAL',
-        arrow_summary: '↗ ➔ ← ➔ ↓',
-        reason: '입구·가로수 전경에서 대각선 위로 건축물을 드러낸 뒤 반대쪽으로 훑어 내려오며 완성도를 높입니다.',
-        steps: [
-          { step: 1, phase: '입구 전경 스타트', duration_sec: 2, target_yaw_offset_deg: 0, target_pitch_offset_deg: 0, target_x: -0.24, target_y: 0.18, instruction: '입구·가로수 전경을 좌측 하단에 걸고 2초간 시작하세요.' },
-          { step: 2, phase: '우상단 대각선 리빌', duration_sec: 3, target_yaw_offset_deg: 20, target_pitch_offset_deg: 13, target_x: 0.18, target_y: -0.16, instruction: '대각선 화살표(→↑)를 따라 +20°/+13°로 건물 본체를 드러내세요.' },
-          { step: 3, phase: '좌측 상단 파노라마', duration_sec: 3, target_yaw_offset_deg: -10, target_pitch_offset_deg: 10, target_x: -0.18, target_y: -0.10, instruction: '좌측 화살표(←)를 따라 건물 전체 파사드를 길게 훑어주세요.' },
-          { step: 4, phase: '중앙 정면 하강 엔딩', duration_sec: 3, target_yaw_offset_deg: -4, target_pitch_offset_deg: 0, target_x: 0.0, target_y: 0.08, instruction: '아래쪽 화살표(↓)를 따라 정면 시선으로 안정감 있게 내려와 마무리하세요.' }
-        ]
-      },
-      {
-        id: 'arch_wide_z_sweep',
-        name: '좌→우→상단 와이드 공간 훑기',
-        tag: '전체 조망 #3',
-        technique: 'LATERAL',
-        arrow_summary: '← ➔ → ➔ ↑',
-        reason: '좌측 끝에서 우측 끝까지 건물과 주변 동선을 전부 연결한 뒤 하늘로 여운을 남깁니다.',
-        steps: [
-          { step: 1, phase: '중앙 기준 스타트', duration_sec: 2, target_yaw_offset_deg: 0, target_pitch_offset_deg: 0, target_x: 0.0, target_y: 0.06, instruction: '건물 중앙선에 수평을 맞추고 2초간 고정하세요.' },
-          { step: 2, phase: '좌측 날개 탐색', duration_sec: 3, target_yaw_offset_deg: -20, target_pitch_offset_deg: 2, target_x: -0.24, target_y: 0.02, instruction: '좌측 화살표(←)를 따라 -20° 왼쪽 구역까지 먼저 담아주세요.' },
-          { step: 3, phase: '우측 와이드 전환', duration_sec: 3, target_yaw_offset_deg: 22, target_pitch_offset_deg: 4, target_x: 0.24, target_y: -0.02, instruction: '우측 화살표(→)를 따라 +22° 오른쪽 구역까지 시원하게 가로지르세요.' },
-          { step: 4, phase: '상단 스카이라인 리빌', duration_sec: 3, target_yaw_offset_deg: 18, target_pitch_offset_deg: 14, target_x: 0.16, target_y: -0.22, instruction: '위쪽 화살표(↑)를 따라 +14° 하늘 방향으로 상승하며 마무리하세요.' }
-        ]
-      }
-    ];
-  } else if (archetype === 'indoor') {
-    options = [
-      {
-        id: 'indoor_spatial_scan',
-        name: '실내 공간 입체 스캔 (우→상→중앙)',
-        tag: '실내 추천 #1',
-        technique: 'LATERAL',
-        arrow_summary: '→ ➔ ↑ ➔ ←',
-        reason: '좁은 실내에서도 답답하지 않도록 좌측에서 우측으로 공간을 펼친 뒤 상단 디테일을 비추고 중앙으로 회수합니다.',
-        steps: [
-          { step: 1, phase: '좌측 공간 스타트', duration_sec: 2, target_yaw_offset_deg: 0, target_pitch_offset_deg: 0, target_x: -0.24, target_y: 0.10, instruction: '좌측 공간 기준선에 맞춰 2초간 안정적으로 시작하세요.' },
-          { step: 2, phase: '우측 공간 패닝 전개', duration_sec: 3, target_yaw_offset_deg: 24, target_pitch_offset_deg: 0, target_x: 0.24, target_y: 0.06, instruction: '초록 우측 화살표(→)를 따라 오른쪽(+24°)으로 공간을 부드럽게 훑어주세요.' },
-          { step: 3, phase: '상단 디테일 틸트업', duration_sec: 3, target_yaw_offset_deg: 22, target_pitch_offset_deg: 12, target_x: 0.18, target_y: -0.20, instruction: '초록 위쪽 화살표(↑)를 따라 상단 공간·조명(+12°)으로 시선을 끌어올리세요.' },
-          { step: 4, phase: '주 피사체 중앙 회수', duration_sec: 3, target_yaw_offset_deg: 4, target_pitch_offset_deg: 2, target_x: 0.0, target_y: 0.0, instruction: '초록 좌측 화살표(←)를 따라 주 피사체 중앙 구도로 부드럽게 복귀해 마무리하세요.' }
-        ]
-      },
-      {
-        id: 'indoor_diag_closeup',
-        name: '대각선 피사체 리빌 & 역패닝',
-        tag: '디테일 #2',
-        technique: 'DIAGONAL_REVEAL',
-        arrow_summary: '↗ ➔ ← ➔ ↓',
-        reason: '전경 소품에서 대각선 위로 주 피사체를 드러낸 뒤 반대쪽으로 부드럽게 정리하는 브이로그 컷입니다.',
-        steps: [
-          { step: 1, phase: '전경 로우 스타트', duration_sec: 2, target_yaw_offset_deg: 0, target_pitch_offset_deg: 0, target_x: -0.22, target_y: 0.18, instruction: '좌측 하단 전경에서 2초간 고정해 시작하세요.' },
-          { step: 2, phase: '우상단 대각선 리빌', duration_sec: 3, target_yaw_offset_deg: 18, target_pitch_offset_deg: 11, target_x: 0.18, target_y: -0.14, instruction: '대각선 화살표(→↑)를 따라 +18°/+11°로 주 피사체를 드러내세요.' },
-          { step: 3, phase: '좌측 부드러운 역패닝', duration_sec: 3, target_yaw_offset_deg: -8, target_pitch_offset_deg: 8, target_x: -0.16, target_y: -0.08, instruction: '좌측 화살표(←)를 따라 -8° 방향으로 공간의 반대편을 연결하세요.' },
-          { step: 4, phase: '피사체 하강 집중 엔딩', duration_sec: 3, target_yaw_offset_deg: 0, target_pitch_offset_deg: -2, target_x: 0.0, target_y: 0.08, instruction: '아래쪽 화살표(↓)를 따라 정면 시선으로 안착하며 마무리하세요.' }
-        ]
-      },
-      {
-        id: 'indoor_up_left_right',
-        name: '수직 리빌 후 좌·우 와이드 스윕',
-        tag: '입체 소개 #3',
-        technique: 'FORWARD',
-        arrow_summary: '↑ ➔ ← ➔ →',
-        reason: '아래에서 위로 먼저 시선을 연 뒤 좌측과 우측 공간을 연속적으로 보여주는 인트로 컷입니다.',
-        steps: [
-          { step: 1, phase: '하단 기준 스타트', duration_sec: 2, target_yaw_offset_deg: 0, target_pitch_offset_deg: 0, target_x: 0.0, target_y: 0.18, instruction: '피사체 하단을 중심으로 2초간 고정하세요.' },
-          { step: 2, phase: '수직 틸트업 리빌', duration_sec: 3, target_yaw_offset_deg: 0, target_pitch_offset_deg: 13, target_x: 0.0, target_y: -0.20, instruction: '위쪽 화살표(↑)를 따라 +13° 부드럽게 틸트업하세요.' },
-          { step: 3, phase: '좌측 공간 전개', duration_sec: 3, target_yaw_offset_deg: -20, target_pitch_offset_deg: 8, target_x: -0.22, target_y: -0.08, instruction: '좌측 화살표(←)를 따라 -20° 왼쪽 공간을 담아주세요.' },
-          { step: 4, phase: '우측 공간 마무리', duration_sec: 3, target_yaw_offset_deg: 18, target_pitch_offset_deg: 4, target_x: 0.22, target_y: 0.0, instruction: '우측 화살표(→)를 따라 +18° 오른쪽까지 연결하며 마무리하세요.' }
-        ]
-      }
-    ];
-  } else {
-    options = [
-      {
-        id: 'park_reveal_sweep',
-        name: '놀이터·공원 공간 리빌 스위프',
-        tag: '놀이터·공원 #1',
-        technique: 'DIAGONAL_REVEAL',
-        arrow_summary: '↗ ➔ → ➔ ↓',
-        reason: `${pDisp}의 전경(놀이기구·벤치·나무)에서 대각선 위로 공간 전체를 연 뒤, 우측 파노라마로 동선을 연결하고 주 피사체로 내려와 마감합니다.`,
-        steps: [
-          { step: 1, phase: '전경 로우 스타트', duration_sec: 2, target_yaw_offset_deg: 0, target_pitch_offset_deg: 0, target_x: -0.26, target_y: 0.18, instruction: `${pDisp} 전경 요소를 좌측 하단에 두고 2초간 시작하세요.` },
-          { step: 2, phase: '우상단 대각선 리빌', duration_sec: 3, target_yaw_offset_deg: 18, target_pitch_offset_deg: 12, target_x: 0.08, target_y: -0.14, instruction: '초록 대각선 화살표(→↑)를 따라 +18°/+12°로 공간 전체를 여세요.' },
-          { step: 3, phase: '우측 와이드 훑기', duration_sec: 3, target_yaw_offset_deg: 34, target_pitch_offset_deg: 10, target_x: 0.28, target_y: -0.08, instruction: '초록 우측 화살표(→)를 따라 +34°까지 탁 트인 개방감을 연결하세요.' },
-          { step: 4, phase: '주 피사체 하강 엔딩', duration_sec: 3, target_yaw_offset_deg: 22, target_pitch_offset_deg: -2, target_x: 0.06, target_y: 0.08, instruction: '초록 아래쪽 화살표(↓)를 따라 주 피사체로 시선을 모아 마무리하세요.' }
-        ]
-      },
-      {
-        id: 'park_z_panorama',
-        name: '우측→하늘→좌측 Z자 전체 조망',
-        tag: '전체 분위기 #2',
-        technique: 'PANORAMA',
-        arrow_summary: '→ ➔ ↑ ➔ ←',
-        reason: '좌→우 패닝으로 넓이를 보여주고, 틸트업으로 하늘 개방감을 더한 뒤 좌측 역패닝으로 전체를 정리합니다.',
-        steps: [
-          { step: 1, phase: '좌측 공원 스타트', duration_sec: 2, target_yaw_offset_deg: 0, target_pitch_offset_deg: 0, target_x: -0.24, target_y: 0.10, instruction: '좌측 기준점에 수평을 맞추고 2초간 고정하세요.' },
-          { step: 2, phase: '우측 넓은 공간 패닝', duration_sec: 3, target_yaw_offset_deg: 26, target_pitch_offset_deg: 0, target_x: 0.24, target_y: 0.06, instruction: '우측 화살표(→)를 따라 +26° 오른쪽으로 넓게 패닝하세요.' },
-          { step: 3, phase: '나무·하늘 상단 리빌', duration_sec: 3, target_yaw_offset_deg: 24, target_pitch_offset_deg: 14, target_x: 0.20, target_y: -0.22, instruction: '위쪽 화살표(↑)를 따라 +14° 상단 하늘과 나무 실루엣을 담아주세요.' },
-          { step: 4, phase: '좌측 전체 조망 회수', duration_sec: 3, target_yaw_offset_deg: -6, target_pitch_offset_deg: 5, target_x: -0.10, target_y: -0.04, instruction: '좌측 화살표(←)를 따라 전체 풍경이 한눈에 들어오게 돌아와 마무리하세요.' }
-        ]
-      },
-      {
-        id: 'park_subject_orbit_mix',
-        name: '중심 원호 감싸기 & 역동 리빌',
-        tag: '역동 연출 #3',
-        technique: 'ORBIT',
-        arrow_summary: '← ➔ ↓ ➔ →',
-        reason: '중심 피사체를 기준으로 좌측 선회 → 로우앵글 하강 → 우측 상승으로 지루할 틈 없는 다방향 시네마틱 컷을 만듭니다.',
-        steps: [
-          { step: 1, phase: '중심 피사체 락온', duration_sec: 2, target_yaw_offset_deg: 0, target_pitch_offset_deg: 0, target_x: 0.0, target_y: 0.0, instruction: '주 피사체를 중앙 원에 맞추고 2초간 고정하세요.' },
-          { step: 2, phase: '좌측 원호 선회', duration_sec: 3, target_yaw_offset_deg: -22, target_pitch_offset_deg: 2, target_x: -0.22, target_y: -0.04, instruction: '좌측 화살표(←)를 따라 -22° 왼쪽으로 부드럽게 호를 그리세요.' },
-          { step: 3, phase: '로우앵글 하강 전환', duration_sec: 3, target_yaw_offset_deg: -16, target_pitch_offset_deg: -7, target_x: -0.12, target_y: 0.16, instruction: '아래쪽 화살표(↓)를 따라 -7° 살짝 낮춰 현장감을 강조하세요.' },
-          { step: 4, phase: '우측 상승 역동 엔딩', duration_sec: 3, target_yaw_offset_deg: 16, target_pitch_offset_deg: 8, target_x: 0.22, target_y: -0.10, instruction: '우측 위 화살표(→↑)를 따라 +16°/+8°로 역동적으로 올라오며 마무리하세요.' }
-        ]
-      }
-    ];
+function getActiveCompositionPlan() {
+  if (Array.isArray(activeCompositionOptions) && activeCompositionOptions[activeCompositionPlanIdx]) {
+    return activeCompositionOptions[activeCompositionPlanIdx];
   }
+  return makeCinematicPlan('ORBIT_ARC', '추천 #1', currentProjectData?.place_name || '', currentProjectData?.scene_intent || '');
+}
 
-  return { archetype, options };
+function inferMotionProfileFromPlan(plan) {
+  if (plan?.motion_profile) return plan.motion_profile;
+  const nameAndTech = `${plan?.id || ''} ${plan?.name || ''} ${plan?.technique || ''}`.toUpperCase();
+  if (nameAndTech.includes('ORBIT') || nameAndTech.includes('원호')) return 'ORBIT_ARC';
+  if (nameAndTech.includes('LATERAL') || nameAndTech.includes('슬라이드') || nameAndTech.includes('PANORAMA')) return 'LATERAL_SLIDE';
+  if (nameAndTech.includes('REVEAL') || nameAndTech.includes('리빌') || nameAndTech.includes('수직')) return 'LOW_TO_HIGH_REVEAL';
+  if (nameAndTech.includes('PULLBACK') || nameAndTech.includes('풀백') || nameAndTech.includes('DRONIE')) return 'PULLBACK_DRONIE';
+  return 'PUSH_IN';
 }
 
 function buildDefaultGuidedSteps(techOrPurpose, baseTx = 0.0, baseTy = 0.0) {
   const placeName = currentProjectData?.place_name || currentProjectData?.title || '';
-  const built = buildPlaceCompositionOptions(placeName, `${techOrPurpose || ''} ${currentProjectData?.shooting_purpose || ''}`);
-  const raw = String(techOrPurpose || currentPurpose || '').toUpperCase();
-  let pickIdx = 0;
-  if (raw.includes('PANORAMA') || raw.includes('LANDSCAPE') || raw.includes('SYMMETRY')) {
-    pickIdx = built.options.findIndex(o => o.technique === 'PANORAMA');
-  } else if (raw.includes('DIAGONAL') || raw.includes('REVEAL') || raw.includes('DRONIE')) {
-    pickIdx = built.options.findIndex(o => o.technique === 'DIAGONAL_REVEAL');
-  } else if (raw.includes('ORBIT') || raw.includes('SPIRAL') || raw.includes('LATERAL')) {
-    pickIdx = built.options.findIndex(o => o.technique === 'ORBIT' || o.technique === 'LATERAL');
-  }
-  const chosen = built.options[pickIdx >= 0 ? pickIdx : 0] || built.options[0];
-  return chosen.steps.map(s => ({ ...s }));
+  const purpText = currentProjectData?.scene_intent || currentProjectData?.shooting_purpose || techOrPurpose || '';
+  const built = buildPlaceCompositionOptions(placeName, purpText);
+  return built.options[0].steps.map(s => ({ ...s }));
 }
 
+// 선택한 구도와 하단 AI 보행 동선 권장 웨이포인트·안내 문구를 1:1로 동기화!
+function syncRecommendedPathWithPlan(plan) {
+  if (!plan) return;
+  const profile = inferMotionProfileFromPlan(plan);
+  const baseLat = (typeof currentGps.lat === 'number' && !isNaN(currentGps.lat))
+    ? currentGps.lat
+    : (currentProjectData?.latitude || 37.5284);
+  const baseLng = (typeof currentGps.lng === 'number' && !isNaN(currentGps.lng))
+    ? currentGps.lng
+    : (currentProjectData?.longitude || 126.9328);
+
+  // 1m ≈ 0.000009 deg lat / 0.0000113 deg lng — 선택 구도 형상에 맞는 5개 권장 웨이포인트 생성
+  const mLat = 0.000009;
+  const mLng = 0.0000113;
+  const wps = [];
+  for (let i = 0; i < 5; i++) {
+    const t = i / 4; // 0.0 -> 1.0
+    let dEastM = 0;
+    let dNorthM = 0;
+    if (profile === 'ORBIT_ARC') {
+      // 반경 4m 반원 오빗 궤적
+      const ang = -Math.PI * 0.45 + t * Math.PI * 0.9;
+      dEastM = 4.0 * Math.sin(ang);
+      dNorthM = 4.0 * (1 - Math.cos(ang));
+    } else if (profile === 'LATERAL_SLIDE') {
+      // 수평 6m 측면 슬라이드
+      dEastM = -3.0 + t * 6.0;
+      dNorthM = 0.0;
+    } else if (profile === 'LOW_TO_HIGH_REVEAL') {
+      // 전방 4m 완만한 상승 리빌 경로
+      dEastM = 0.4 * Math.sin(t * Math.PI);
+      dNorthM = t * 4.0;
+    } else if (profile === 'PULLBACK_DRONIE') {
+      // 뒤로 6m 직선 풀백
+      dEastM = 0.0;
+      dNorthM = -t * 6.0;
+    } else {
+      // 앞으로 5m 직선 푸시인
+      dEastM = 0.0;
+      dNorthM = t * 5.0;
+    }
+    wps.push({
+      seq: i + 1,
+      lat: Number((baseLat + dNorthM * mLat).toFixed(7)),
+      lng: Number((baseLng + dEastM * mLng).toFixed(7)),
+      action: plan.name,
+      motion_profile: profile
+    });
+  }
+  activeRecommendedWaypoints = wps;
+
+  // 상단 보행 이동 카드 & 하단 결과 분석 배너 1:1 동기화
+  const wTextEl = document.getElementById('walkingGuideText');
+  const wBadgeEl = document.getElementById('walkingBadge');
+  if (wTextEl && !isRecording) {
+    wTextEl.textContent = plan.walking_hint || `${plan.name} (${plan.arrow_summary || ''})`;
+  }
+  if (wBadgeEl && !isRecording) {
+    wBadgeEl.textContent = plan.technique || profile;
+  }
+  const syncBanner = document.getElementById('pathSyncedPlanBanner');
+  if (syncBanner) {
+    const purpDisp = currentProjectData?.scene_intent || currentProjectData?.shooting_purpose || '';
+    syncBanner.textContent = `🎬 적용 추천 구도: ${plan.name} (${plan.arrow_summary || ''})${purpDisp ? ' · 목적: ' + purpDisp : ''}`;
+  }
+}
+
+// 깔끔한 시네마틱 단일 모션 벡터 SVG (화면 중앙 피사체를 가리지 않도록 여백에 우아하게 표시)
 function renderGuidedPathSvg(steps, activeStepNum = 0, isComplete = false) {
   const svg = document.getElementById('guidedPathSvg');
   if (!svg) return;
-  if (!Array.isArray(steps) || steps.length < 2) {
-    svg.innerHTML = '';
-    return;
-  }
+  const plan = getActiveCompositionPlan();
+  const profile = inferMotionProfileFromPlan(plan);
+  const strokeMain = isComplete ? '#10b981' : (isRecording ? '#34d399' : '#38bdf8');
+  const markerId = (isComplete || isRecording) ? 'url(#gmArrowGreen)' : 'url(#gmArrowCyan)';
 
-  const pts = steps.map((st, idx) => {
-    const tx = Math.max(-0.35, Math.min(0.35, Number(st.target_x) || 0));
-    const ty = Math.max(-0.35, Math.min(0.35, Number(st.target_y) || 0));
-    const x = Math.max(15, Math.min(85, ((tx + 1.0) / 2.0) * 100));
-    const y = Math.max(15, Math.min(85, ((ty + 1.0) / 2.0) * 100));
-    return { x, y, step: idx + 1 };
-  });
-
-  let segsHtml = '';
-  for (let i = 0; i < pts.length - 1; i++) {
-    const a = pts[i];
-    const b = pts[i + 1];
-    const dx = b.x - a.x;
-    const dy = b.y - a.y;
-    const dist = Math.hypot(dx, dy);
-    if (dist < 1.5) continue;
-    const ux = dx / dist;
-    const uy = dy / dist;
-    const x1 = a.x + ux * 3.8;
-    const y1 = a.y + uy * 3.8;
-    const x2 = b.x - ux * 4.8;
-    const y2 = b.y - uy * 4.8;
-
-    const segDone = isComplete || (activeStepNum > i + 2);
-    const segActive = !isComplete && (activeStepNum === i + 2);
-    const stroke = segDone ? '#10b981' : (segActive ? '#34d399' : '#38bdf8');
-    const width = segActive ? 1.55 : (segDone ? 1.35 : 1.05);
-    const dash = segDone ? '' : (segActive ? 'stroke-dasharray="3.2 1.6"' : 'stroke-dasharray="2.2 1.8"');
-    const op = segDone ? 0.92 : (segActive ? 0.98 : 0.65);
-    const marker = (segDone || segActive) ? 'url(#gmArrowGreen)' : 'url(#gmArrowCyan)';
-
-    segsHtml += `<line x1="${x1.toFixed(1)}" y1="${y1.toFixed(1)}" x2="${x2.toFixed(1)}" y2="${y2.toFixed(1)}" stroke="${stroke}" stroke-width="${width}" stroke-linecap="round" opacity="${op}" ${dash} marker-end="${marker}" />`;
-  }
-
-  const nodesHtml = pts.map((p, idx) => {
-    const sNum = idx + 1;
-    const done = isComplete || (activeStepNum > sNum);
-    const active = !isComplete && (activeStepNum === sNum);
-    const fill = done ? '#059669' : (active ? '#10b981' : 'rgba(15, 23, 42, 0.82)');
-    const stroke = done ? '#6ee7b7' : (active ? '#ffffff' : '#38bdf8');
-    const r = active ? 3.6 : 3.0;
-    return `
-      <circle cx="${p.x.toFixed(1)}" cy="${p.y.toFixed(1)}" r="${r}" fill="${fill}" stroke="${stroke}" stroke-width="0.9" />
-      <text x="${p.x.toFixed(1)}" y="${(p.y + 1.15).toFixed(1)}" text-anchor="middle" font-size="3.1" font-weight="800" fill="#ffffff" font-family="sans-serif">${sNum}</text>
+  let bodyHtml = '';
+  if (profile === 'ORBIT_ARC') {
+    // 중앙 피사체 락온 링 + 하단 부드러운 반원 오빗 화살표
+    bodyHtml = `
+      <circle cx="50" cy="50" r="10.5" fill="none" stroke="${strokeMain}" stroke-width="0.9" stroke-dasharray="2.2 1.8" opacity="0.72" />
+      <path d="M 24 72 Q 50 86 76 72" fill="none" stroke="${strokeMain}" stroke-width="1.45" stroke-linecap="round" opacity="0.9" marker-end="${markerId}" />
+      <text x="50" y="83" text-anchor="middle" font-size="3.1" font-weight="800" fill="${strokeMain}" opacity="0.92" font-family="sans-serif">피사체 중앙 고정 · 원호 이동</text>
     `;
-  }).join('');
+  } else if (profile === 'LATERAL_SLIDE') {
+    // 하단 삼분할 수평 슬라이더 트랙
+    bodyHtml = `
+      <line x1="20" y1="74" x2="80" y2="74" stroke="${strokeMain}" stroke-width="1.5" stroke-linecap="round" opacity="0.9" marker-end="${markerId}" />
+      <circle cx="20" cy="74" r="2.2" fill="${strokeMain}" opacity="0.9" />
+      <text x="50" y="81.5" text-anchor="middle" font-size="3.1" font-weight="800" fill="${strokeMain}" opacity="0.92" font-family="sans-serif">정면 유지 · 수평 슬라이드 →</text>
+    `;
+  } else if (profile === 'LOW_TO_HIGH_REVEAL') {
+    // 우측 여백 수직 상승 리빌 화살표 (중앙 피사체 방해 없음)
+    bodyHtml = `
+      <line x1="82" y1="76" x2="82" y2="24" stroke="${strokeMain}" stroke-width="1.5" stroke-linecap="round" opacity="0.9" marker-end="${markerId}" />
+      <circle cx="82" cy="76" r="2.2" fill="${strokeMain}" opacity="0.9" />
+      <text x="50" y="83" text-anchor="middle" font-size="3.1" font-weight="800" fill="${strokeMain}" opacity="0.92" font-family="sans-serif">낮게 시작 → 위로 천천히 상승 리빌 ↑</text>
+    `;
+  } else if (profile === 'PULLBACK_DRONIE') {
+    // 중앙 락온 링 + 바깥쪽 확장 화살표 2개
+    bodyHtml = `
+      <circle cx="50" cy="50" r="9.5" fill="none" stroke="${strokeMain}" stroke-width="0.95" stroke-dasharray="2.2 1.8" opacity="0.78" />
+      <line x1="36" y1="36" x2="22" y2="22" stroke="${strokeMain}" stroke-width="1.35" stroke-linecap="round" opacity="0.88" marker-end="${markerId}" />
+      <line x1="64" y1="36" x2="78" y2="22" stroke="${strokeMain}" stroke-width="1.35" stroke-linecap="round" opacity="0.88" marker-end="${markerId}" />
+      <text x="50" y="83" text-anchor="middle" font-size="3.1" font-weight="800" fill="${strokeMain}" opacity="0.92" font-family="sans-serif">피사체 중앙 고정 · 뒤로 공간 확장</text>
+    `;
+  } else {
+    // PUSH_IN: 중앙 락온 링 + 안쪽 집중 화살표
+    bodyHtml = `
+      <circle cx="50" cy="50" r="9.5" fill="none" stroke="${strokeMain}" stroke-width="0.95" stroke-dasharray="2.2 1.8" opacity="0.78" />
+      <line x1="22" y1="74" x2="38" y2="60" stroke="${strokeMain}" stroke-width="1.35" stroke-linecap="round" opacity="0.88" marker-end="${markerId}" />
+      <line x1="78" y1="74" x2="62" y2="60" stroke="${strokeMain}" stroke-width="1.35" stroke-linecap="round" opacity="0.88" marker-end="${markerId}" />
+      <text x="50" y="83" text-anchor="middle" font-size="3.1" font-weight="800" fill="${strokeMain}" opacity="0.92" font-family="sans-serif">피사체 중앙 고정 · 앞으로 천천히 전진</text>
+    `;
+  }
 
   svg.innerHTML = `
     <defs>
-      <marker id="gmArrowCyan" viewBox="0 0 10 10" refX="7" refY="5" markerWidth="4.5" markerHeight="4.5" orient="auto-start-reverse">
+      <marker id="gmArrowCyan" viewBox="0 0 10 10" refX="7" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse">
         <path d="M 0 1.5 L 8.5 5 L 0 8.5 z" fill="#38bdf8" />
       </marker>
-      <marker id="gmArrowGreen" viewBox="0 0 10 10" refX="7" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse">
+      <marker id="gmArrowGreen" viewBox="0 0 10 10" refX="7" refY="5" markerWidth="5.2" markerHeight="5.2" orient="auto-start-reverse">
         <path d="M 0 1.5 L 8.5 5 L 0 8.5 z" fill="#10b981" />
       </marker>
     </defs>
-    ${segsHtml}
-    ${nodesHtml}
+    ${bodyHtml}
   `;
 }
 
@@ -2096,14 +2070,21 @@ function renderCompositionPlanSelector() {
   const reasonEl = document.getElementById('gmPlanReason');
   const archEl = document.getElementById('gmArchetypeBadge');
   if (archEl) {
-    archEl.textContent = ARCHETYPE_BADGE_MAP[activePlaceArchetype] || '장소 맞춤 3구도';
+    const rawPurp = (currentProjectData?.scene_intent || currentProjectData?.shooting_purpose || '').trim();
+    const shortPurp = rawPurp.length > 14 ? (rawPurp.slice(0, 14) + '…') : rawPurp;
+    archEl.textContent = shortPurp
+      ? `🎯 목적: ${shortPurp}`
+      : (PURPOSE_BADGE_MAP[activePlaceArchetype] || '🎯 목적 맞춤 3구도');
   }
   if (!container) return;
 
   if (!Array.isArray(activeCompositionOptions) || activeCompositionOptions.length === 0) {
-    const built = buildPlaceCompositionOptions(currentProjectData?.place_name || '', currentPurpose);
+    const built = buildPlaceCompositionOptions(
+      currentProjectData?.place_name || '',
+      currentProjectData?.scene_intent || currentProjectData?.shooting_purpose || currentPurpose
+    );
     activeCompositionOptions = built.options;
-    activePlaceArchetype = built.archetype;
+    activePlaceArchetype = built.purposeCategory;
     activeCompositionPlanIdx = 0;
   }
 
@@ -2113,7 +2094,7 @@ function renderCompositionPlanSelector() {
       <button type="button" class="gm-plan-btn ${active ? 'active' : ''}" data-plan-idx="${idx}" ${isRecording ? 'disabled' : ''}>
         <div class="gm-plan-tag">${opt.tag || ('추천 #' + (idx + 1))}</div>
         <div class="gm-plan-name">${opt.name || '맞춤 구도'}</div>
-        <span class="gm-plan-arrows">${opt.arrow_summary || '→ ➔ ↑ ➔ ←'}</span>
+        <span class="gm-plan-arrows">${opt.arrow_summary || '시네마틱 컷'}</span>
       </button>
     `;
   }).join('');
@@ -2146,6 +2127,7 @@ function setCompositionOptions(options, selectedIdx = 0, archetype = '', isFromS
     const chosen = activeCompositionOptions[activeCompositionPlanIdx];
     if (chosen && Array.isArray(chosen.steps) && chosen.steps.length >= 2) {
       setActiveGuidedMotionSteps(chosen.steps, chosen.technique || currentPurpose);
+      syncRecommendedPathWithPlan(chosen);
     }
     renderCompositionPlanSelector();
   }
@@ -2158,18 +2140,18 @@ function selectCompositionPlan(idx, byUser = false) {
   const chosen = activeCompositionOptions[idx];
   if (Array.isArray(chosen.steps) && chosen.steps.length >= 2) {
     setActiveGuidedMotionSteps(chosen.steps, chosen.technique || currentPurpose);
-    // 스타트 레티클을 새 코스의 STEP 1 좌표로 즉시 이동
+    syncRecommendedPathWithPlan(chosen);
     if (!isRecording && targetReticle && chosen.steps[0]) {
       const tx = Math.max(-0.35, Math.min(0.35, Number(chosen.steps[0].target_x) || 0));
       const ty = Math.max(-0.35, Math.min(0.35, Number(chosen.steps[0].target_y) || 0));
       targetReticle.style.left = `${Math.max(15, Math.min(85, ((tx + 1.0) / 2.0) * 100))}%`;
       targetReticle.style.top = `${Math.max(15, Math.min(85, ((ty + 1.0) / 2.0) * 100))}%`;
-      if (reticleBadge) reticleBadge.textContent = 'STEP 1';
+      if (reticleBadge) reticleBadge.textContent = chosen.name.split(' ')[0];
     }
   }
   renderCompositionPlanSelector();
   if (byUser && typeof showToast === 'function') {
-    showToast(`🎬 [${chosen.name}] (${chosen.arrow_summary || ''}) 코스로 전환되었습니다.`, 'success');
+    showToast(`🎬 [${chosen.name}] 구도와 하단 동선 가이드가 함께 전환되었습니다.`, 'success');
   }
 }
 
@@ -2178,9 +2160,9 @@ function setActiveGuidedMotionSteps(steps, fallbackTech = null) {
     activeGuidedMotionSteps = steps.slice(0, 4).map((st, idx) => ({
       step: idx + 1,
       phase: String(st.phase || `${idx + 1}단계 구도 전개`),
-      duration_sec: Math.max(2, Math.min(8, Number(st.duration_sec) || (idx === 0 ? 2 : 3))),
-      target_yaw_offset_deg: idx === 0 ? 0 : Math.max(-40, Math.min(40, Number(st.target_yaw_offset_deg) || 0)),
-      target_pitch_offset_deg: idx === 0 ? 0 : Math.max(-18, Math.min(18, Number(st.target_pitch_offset_deg) || 0)),
+      duration_sec: Math.max(2, Math.min(8, Number(st.duration_sec) || (idx === 1 ? 6 : 2))),
+      target_yaw_offset_deg: idx === 0 ? 0 : Math.max(-30, Math.min(30, Number(st.target_yaw_offset_deg) || 0)),
+      target_pitch_offset_deg: idx === 0 ? 0 : Math.max(-16, Math.min(16, Number(st.target_pitch_offset_deg) || 0)),
       target_x: Math.max(-0.35, Math.min(0.35, Number(st.target_x) || 0)),
       target_y: Math.max(-0.35, Math.min(0.35, Number(st.target_y) || 0)),
       instruction: String(st.instruction || '초록 화살표 방향을 따라 부드럽게 카메라를 이동하세요.')
@@ -2324,6 +2306,8 @@ function startGuidedShootingMotion() {
   guidedMotionCompleted = false;
   guidedGreenTicks = 0;
   guidedTotalTicks = 0;
+  recordedMotionTrack = [];
+  syncRecommendedPathWithPlan(getActiveCompositionPlan());
   renderCompositionPlanSelector();
 
   tickGuidedShootingMotion();
@@ -2393,43 +2377,40 @@ function tickGuidedShootingMotion() {
     lockedTargetPitch = recBasePitch + curPitch;
   }
 
-  // 현재 진행 방향 화살표 계산 (녹색 유지 중에도 어느 방향으로 계속 가야 하는지 명확히 안내!)
+  // 선택된 시네마틱 구도(motion_profile)에 맞춘 직관적 방향 화살표 & 멘트 생성
+  const activePlanNow = getActiveCompositionPlan();
+  const activeProfile = inferMotionProfileFromPlan(activePlanNow);
   const deltaStepYaw = Number(curStep.target_yaw_offset_deg || 0) - Number(prevStep.target_yaw_offset_deg || 0);
   const deltaStepPitch = Number(curStep.target_pitch_offset_deg || 0) - Number(prevStep.target_pitch_offset_deg || 0);
   const moveDirs = [];
-  if (!isComplete && activeIdx > 0) {
-    if (deltaStepYaw > 2.5) moveDirs.push('right');
+  if (!isComplete && activeIdx === 1) {
+    if (activeProfile === 'ORBIT_ARC') moveDirs.push('right');
+    else if (activeProfile === 'LATERAL_SLIDE') moveDirs.push('right');
+    else if (activeProfile === 'LOW_TO_HIGH_REVEAL') moveDirs.push('up');
+    else if (activeProfile === 'PULLBACK_DRONIE') moveDirs.push('up');
+    else if (deltaStepYaw > 2.5) moveDirs.push('right');
     else if (deltaStepYaw < -2.5) moveDirs.push('left');
-    if (deltaStepPitch > 2.0) moveDirs.push('up');
+    else if (deltaStepPitch > 2.0) moveDirs.push('up');
     else if (deltaStepPitch < -2.0) moveDirs.push('down');
   }
+
   let moveCueText = '🟢 현재 구도 안정 유지';
   if (isComplete) {
-    moveCueText = '🎉 다방향 구도 100% 완료 · 촬영 종료하세요';
-  } else if (moveDirs.includes('right') && moveDirs.includes('up')) {
-    moveCueText = `↗️ 우측 위 대각선 이동 (+${Math.round(curStep.target_yaw_offset_deg)}° / +${Math.round(curStep.target_pitch_offset_deg)}°)`;
-  } else if (moveDirs.includes('left') && moveDirs.includes('up')) {
-    moveCueText = `↖️ 좌측 위 대각선 이동 (${Math.round(curStep.target_yaw_offset_deg)}° / +${Math.round(curStep.target_pitch_offset_deg)}°)`;
-  } else if (moveDirs.includes('right') && moveDirs.includes('down')) {
-    moveCueText = `↘️ 우측 아래로 부드럽게 이동 (+${Math.round(curStep.target_yaw_offset_deg)}° / ${Math.round(curStep.target_pitch_offset_deg)}°)`;
-  } else if (moveDirs.includes('left') && moveDirs.includes('down')) {
-    moveCueText = `↙️ 좌측 아래로 부드럽게 이동 (${Math.round(curStep.target_yaw_offset_deg)}° / ${Math.round(curStep.target_pitch_offset_deg)}°)`;
-  } else if (moveDirs.includes('right')) {
-    moveCueText = `➡️ 우측으로 천천히 회전하세요 (목표 +${Math.round(curStep.target_yaw_offset_deg)}°)`;
-  } else if (moveDirs.includes('left')) {
-    moveCueText = `⬅️ 좌측으로 천천히 회전하세요 (목표 ${Math.round(curStep.target_yaw_offset_deg)}°)`;
-  } else if (moveDirs.includes('up')) {
-    moveCueText = `⬆️ 위쪽으로 부드럽게 틸트업 (+${Math.round(curStep.target_pitch_offset_deg)}°)`;
-  } else if (moveDirs.includes('down')) {
-    moveCueText = `⬇️ 아래쪽으로 부드럽게 틸트다운 (${Math.round(curStep.target_pitch_offset_deg)}°)`;
+    moveCueText = `🎉 [${activePlanNow.name}] 100% 완료 · 촬영 종료하세요`;
   } else if (activeIdx === 0) {
-    const nextStep = steps[1];
-    const ny = nextStep ? Number(nextStep.target_yaw_offset_deg || 0) : 0;
-    const np = nextStep ? Number(nextStep.target_pitch_offset_deg || 0) : 0;
-    const nextHint = (ny > 2 && np > 2) ? '곧 우상단(↗) 전개 시작'
-      : (ny < -2 && np > 2) ? '곧 좌상단(↖) 전개 시작'
-      : (ny > 2 ? '곧 우측(→) 전개 시작' : (ny < -2 ? '곧 좌측(←) 선회 시작' : (np > 2 ? '곧 위쪽(↑) 틸트업 시작' : '곧 다음 구도 시작')));
-    moveCueText = `🟢 스타트 고정 중 · ${nextHint}`;
+    moveCueText = `🟢 스타트 2초 고정 · 곧 [${activePlanNow.name}] 시작`;
+  } else if (activeIdx === steps.length - 1) {
+    moveCueText = '🟢 마무리 2초 정지 · 흔들림 없이 여운 남기기';
+  } else if (activeProfile === 'ORBIT_ARC') {
+    moveCueText = '🌀 피사체 중앙 고정 · 옆으로 천천히 원호 이동';
+  } else if (activeProfile === 'LATERAL_SLIDE') {
+    moveCueText = '🎞️ 정면 유지 · 오른쪽으로 부드럽게 수평 슬라이드';
+  } else if (activeProfile === 'LOW_TO_HIGH_REVEAL') {
+    moveCueText = '🌅 위로 천천히 들어 올리며 리빌 (↑)';
+  } else if (activeProfile === 'PULLBACK_DRONIE') {
+    moveCueText = '🚀 피사체 중앙 유지 · 뒤로 물러나며 공간 확장';
+  } else {
+    moveCueText = '🎯 피사체 중앙 고정 · 앞으로 부드럽게 전진';
   }
 
   activeGuidedStepInfo = {
@@ -2452,6 +2433,24 @@ function tickGuidedShootingMotion() {
   guidedTotalTicks++;
   if (isCompositionReady) guidedGreenTicks++;
   lastComputedAlignmentScore = Math.max(68, Math.min(100, Math.round((guidedGreenTicks / Math.max(1, guidedTotalTicks)) * 100)));
+
+  // 실제 카메라 추종 궤적 기록 (하단 AI 구도·보행 동선 분석 그래프와 1:1 일치용)
+  const curHNow = getActiveHeading();
+  const actYawRel = (recBaseHeading !== null && curHNow !== null)
+    ? (((curHNow - recBaseHeading + 180) % 360 + 360) % 360 - 180)
+    : curYaw;
+  const actPitchRel = (recBasePitch !== null && cameraOrientation.pitch !== null)
+    ? (cameraOrientation.pitch - recBasePitch)
+    : curPitch;
+  recordedMotionTrack.push({
+    pct: pct / 100,
+    recYaw: curYaw,
+    recPitch: curPitch,
+    actYaw: actYawRel,
+    actPitch: actPitchRel,
+    aligned: isCompositionReady
+  });
+
   renderGuidedMotionHud();
 }
 
@@ -2494,20 +2493,22 @@ function applyAiAnalysisToUI(analysis) {
       setActiveGuidedMotionSteps(null, analysis.recommended_technique || currentPurpose);
     }
   }
-  // Phase 10: 보행 이동 안내 (Walking Movement Guide) 독립 갱신 (GPS 기반 거리/방위각)
+  // Phase 10: 보행 이동 안내 (선택된 추천 구도 플랜과 1:1 동기화 유지)
   if (analysis.walking_guide) {
     const wg = analysis.walking_guide;
-    if (Array.isArray(wg.waypoints) && wg.waypoints.length > 0) {
+    const chosenPlan = getActiveCompositionPlan();
+    if (!chosenPlan && Array.isArray(wg.waypoints) && wg.waypoints.length > 0) {
       activeRecommendedWaypoints = wg.waypoints;
+    } else if (chosenPlan && (!activeRecommendedWaypoints || activeRecommendedWaypoints.length === 0)) {
+      syncRecommendedPathWithPlan(chosenPlan);
     }
-    // 녹화 전에는 임의 GPS 방위각으로 사용자를 강제 회전시키지 않고, 사용자가 피사체를 겨눈 방향에서 즉시 스타트 락온!
     const wTextEl = document.getElementById('walkingGuideText');
     const wBadgeEl = document.getElementById('walkingBadge');
 
     consecutiveArrivalHits = wg.consecutive_arrival_count || 0;
 
     if (wTextEl) {
-      wTextEl.textContent = wg.walking_message || '스마트폰 GPS 경로 추적 중';
+      wTextEl.textContent = chosenPlan?.walking_hint || wg.walking_message || '추천 구도 동선 추적 중';
     }
 
     const wNavBadge = document.getElementById('walkingNavBadge');
@@ -2774,14 +2775,16 @@ function evaluateRealtimeOrientation() {
   const stepTag = isGuidedActive
     ? `STEP ${activeGuidedStepInfo.stepNum}/${activeGuidedStepInfo.totalSteps}`
     : '';
-  const rollTol = 9.0;
-  const yawTol = isGuidedActive ? 11.0 : 18.0;
-  const pitchTol = isGuidedActive ? 9.5 : 15.0;
+  const absPitch = Math.abs(cameraOrientation.pitch || 0);
+  // 부감(내려다보기 > 22°) 촬영 시 손목 자연 기울기를 고려해 수평 허용 오차를 유연하게 보정
+  const rollTol = absPitch > 22 ? 18.0 : 13.5;
+  const yawTol = isGuidedActive ? 14.0 : 20.0;
+  const pitchTol = isGuidedActive ? 12.0 : 16.0;
 
   const roll = cameraOrientation.roll != null ? cameraOrientation.roll : 0;
   const isLevel = Math.abs(roll) <= rollTol;
 
-  // 1) 수평 이탈 검사 (허용 오차 초과 시 즉시 주황색 전환)
+  // 1) 수평 이탈 검사 (녹화 중에는 안내 화살표를 끄지 않고 상단 경고 배지만 부드럽게 표시)
   if (!isLevel) {
     isCompositionReady = false;
     liveFrame.classList.remove('ready');
@@ -2789,11 +2792,14 @@ function evaluateRealtimeOrientation() {
     if (!isRecording) {
       recordBtn.disabled = true;
       recordBtn.textContent = '● 촬영 시작 (수평 맞춤 요망)';
+      const levelDir = roll > 0 ? 'level_right' : 'level_left';
+      updateCameraAimUI(levelDir, `기기가 ${roll > 0 ? '우측' : '좌측'}으로 기울어졌습니다 (${Math.abs(roll).toFixed(1)}°). 수평을 맞춰주세요.`);
+    } else if (activeGuidedStepInfo) {
+      // 녹화 중에는 방향 화살표를 유지해 사용자가 계속 부드럽게 움직일 수 있도록 함
+      setGuideArrows(activeGuidedStepInfo.moveDirs || [], (activeGuidedStepInfo.moveDirs && activeGuidedStepInfo.moveDirs.length > 0) ? 'green' : 'off');
     }
-    const levelDir = roll > 0 ? 'level_right' : 'level_left';
-    updateCameraAimUI(levelDir, `${isGuidedActive ? '[' + stepTag + '] ' : ''}기기가 ${roll > 0 ? '우측' : '좌측'}으로 기울어졌습니다 (${Math.abs(roll).toFixed(1)}°). 수평을 맞춰주세요.`);
-    setMotionCuePill(`⚠️ 수평 기울어짐 (${Math.abs(roll).toFixed(1)}°)`, 'orange');
-    frameBadge.textContent = `${isGuidedActive ? stepTag + ' ' : ''}수평 이탈: ${Math.abs(roll).toFixed(1)}°`;
+    setMotionCuePill(`⚠️ 살짝 수평 보정 (${Math.abs(roll).toFixed(0)}°)`, 'orange');
+    frameBadge.textContent = `${isGuidedActive ? stepTag + ' ' : ''}수평 보정: ${Math.abs(roll).toFixed(1)}°`;
     frameBadge.style.background = '#d97706';
     renderGuidedMotionHud();
     return;
@@ -3337,6 +3343,13 @@ function renderPathAnalysisUI(data) {
 
   if (!data) return;
 
+  const activePlan = getActiveCompositionPlan();
+  const purpDisp = currentProjectData?.scene_intent || currentProjectData?.shooting_purpose || '';
+  const syncBanner = document.getElementById('pathSyncedPlanBanner');
+  if (syncBanner) {
+    syncBanner.textContent = `🎬 적용 추천 구도: ${activePlan.name} (${activePlan.arrow_summary || ''})${purpDisp ? ' · 목적: ' + purpDisp : ''}`;
+  }
+
   const rawScore = Number(data.match_score ?? data.deviation_score ?? 0);
   const isIndoorStationary = (
     data.deviation_reason === 'STATIONARY_DRIFT' ||
@@ -3346,7 +3359,7 @@ function renderPathAnalysisUI(data) {
   const score = rawScore > 0 ? Math.round(rawScore) : Math.max(72, Math.round(lastComputedAlignmentScore || 88));
   if (matchBadge) {
     if (isIndoorStationary) {
-      matchBadge.textContent = `${score}점 (AI 구도 추종 완료)`;
+      matchBadge.textContent = `${score}점 (${activePlan.name} 완료)`;
       matchBadge.style.background = '#059669';
       matchBadge.style.color = '#fff';
     } else {
@@ -3369,7 +3382,7 @@ function renderPathAnalysisUI(data) {
 
   if (avgDevText) {
     avgDevText.textContent = isIndoorStationary
-      ? '실내/제자리 모드'
+      ? `${activePlan.technique || '시네마틱'} 추종 (${score}점)`
       : (typeof data.average_deviation_m === 'number'
         ? `${data.average_deviation_m.toFixed(1)}m`
         : '±1.5m 내외');
@@ -3379,8 +3392,8 @@ function renderPathAnalysisUI(data) {
     'COMPOSITION_OPTIMIZED': '구도 최적화 우회 (반영율 60%)',
     'WALKING_DETOUR': '단순 보행 우회 (반영율 20%)',
     'NORMAL': '정상 경로 유지 (반영율 35%)',
-    'GPS_ACCURACY_LOW': '실내 GPS 약신호 (AI 구도 점수 반영)',
-    'STATIONARY_DRIFT': '실내/제자리 촬영 (AI 구도 점수 반영)'
+    'GPS_ACCURACY_LOW': `[${activePlan.name}] 카메라 모션 추종 반영`,
+    'STATIONARY_DRIFT': `[${activePlan.name}] 카메라 모션 추종 반영`
   };
 
   if (reasonText) {
@@ -3389,24 +3402,188 @@ function renderPathAnalysisUI(data) {
 
   if (adviceBox) {
     if (isIndoorStationary) {
-      adviceBox.textContent = `✓ 실내/제자리 환경에서는 GPS 미세 드리프트를 제외하고 실시간 AI 카메라 구도 추종 점수(${score}점)가 정상 기록되었습니다. 야외 이동 촬영 시 보행 경로 보정도 함께 작동합니다.`;
+      adviceBox.textContent = `✓ 선택한 [${activePlan.name}] 구도의 권장 궤적(하늘색)과 실제 촬영 추종 궤적(노란색)을 비교했습니다 (${score}점). 다음 회차에서는 초록색 보정 동선에 맞춰 더욱 부드럽게 이동해 보세요.`;
     } else {
       adviceBox.textContent = data.actionable_advice || (
         data.is_valid !== false
-          ? 'AI 보행 동선 분석이 완료되었습니다. 다음 회차 촬영 시 보정 경로가 자동 적용됩니다.'
-          : 'GPS 오차가 커 보정 경로 학습에서 제외되었습니다. 하늘이 열린 탁 트인 장소에서 다시 시도해 주세요.'
+          ? `✓ [${activePlan.name}] 구도 기반 보행 동선 분석이 완료되었습니다. 다음 회차 촬영 시 보정 경로가 자동 적용됩니다.`
+          : 'GPS 오차가 커 모션 추종 기준으로 분석되었습니다. 야외에서 보행 이동 시 GPS 경로 보정도 함께 반영됩니다.'
       );
     }
   }
 
   if (canvas) {
-    drawPathComparison(
-      canvas,
-      data.recommended_waypoints || [],
-      data.actual_waypoints || [],
-      data.corrected_waypoints || []
-    );
+    // 실내/정지 상태이거나 GPS 좌표가 프로젝트와 멀리 떨어진 경우 선택한 추천 구도와 1:1 일치하는 모션 궤적 비교 그래프 렌더링
+    const extractGps = (wp) => {
+      const lat = wp?.filtered_gps?.lat ?? wp?.raw_gps?.lat ?? wp?.raw_gps?.latitude ?? wp?.lat ?? wp?.latitude;
+      const lng = wp?.filtered_gps?.lng ?? wp?.raw_gps?.lng ?? wp?.raw_gps?.longitude ?? wp?.lng ?? wp?.longitude;
+      return (typeof lat === 'number' && typeof lng === 'number' && !isNaN(lat) && !isNaN(lng)) ? { lat, lng } : null;
+    };
+    const actGpsPts = (data.actual_waypoints || []).map(extractGps).filter(Boolean);
+    let actSpanDeg = 0;
+    if (actGpsPts.length >= 2) {
+      const lats = actGpsPts.map(p => p.lat);
+      const lngs = actGpsPts.map(p => p.lng);
+      actSpanDeg = Math.hypot(Math.max(...lats) - Math.min(...lats), Math.max(...lngs) - Math.min(...lngs));
+    }
+    const useMotionComparison = isIndoorStationary || actSpanDeg < 0.000025; // 약 2.5m 미만 이동 시 모션 궤적 비교
+
+    if (useMotionComparison) {
+      drawCompositionMotionComparison(canvas, activePlan, recordedMotionTrack);
+    } else {
+      drawPathComparison(
+        canvas,
+        data.recommended_waypoints || activeRecommendedWaypoints || [],
+        data.actual_waypoints || [],
+        data.corrected_waypoints || []
+      );
+    }
   }
+}
+
+// 선택한 시네마틱 구도(ORBIT_ARC / LATERAL_SLIDE / LOW_TO_HIGH_REVEAL / PULLBACK_DRONIE / PUSH_IN)와
+// 실제 카메라 모션 궤적을 1:1로 비교 시각화하는 전용 렌더러
+function drawCompositionMotionComparison(canvas, plan, motionTrack = []) {
+  if (!canvas) return;
+  const ctx = canvas.getContext('2d');
+  const w = canvas.width;
+  const h = canvas.height;
+  const padX = 28;
+  const padY = 22;
+  const profile = inferMotionProfileFromPlan(plan);
+
+  ctx.fillStyle = '#030712';
+  ctx.fillRect(0, 0, w, h);
+
+  // 배경 격자
+  ctx.strokeStyle = '#1e293b';
+  ctx.lineWidth = 1;
+  ctx.setLineDash([2, 4]);
+  for (let x = padX; x < w - padX; x += 52) {
+    ctx.beginPath(); ctx.moveTo(x, padY); ctx.lineTo(x, h - padY); ctx.stroke();
+  }
+  for (let y = padY; y < h - padY; y += 26) {
+    ctx.beginPath(); ctx.moveTo(padX, y); ctx.lineTo(w - padX, y); ctx.stroke();
+  }
+  ctx.setLineDash([]);
+
+  // 구도별 권장 경로 포인트(u: 0~1 -> 화면 좌표 x, y) 생성
+  const sampleIdealPt = (t) => {
+    if (profile === 'ORBIT_ARC') {
+      const ang = Math.PI * 0.85 - t * Math.PI * 0.7; // 좌측 하단 -> 중앙 하단 -> 우측 하단 반원
+      return {
+        x: w * 0.5 + Math.cos(ang) * (w * 0.34),
+        y: h * 0.34 + Math.sin(ang) * (h * 0.46)
+      };
+    }
+    if (profile === 'LATERAL_SLIDE') {
+      return {
+        x: padX + t * (w - 2 * padX),
+        y: h * 0.54
+      };
+    }
+    if (profile === 'LOW_TO_HIGH_REVEAL') {
+      return {
+        x: padX + 18 + t * (w - 2 * padX - 36),
+        y: (h - padY - 6) - t * (h - 2 * padY - 14)
+      };
+    }
+    if (profile === 'PULLBACK_DRONIE') {
+      return {
+        x: w * 0.5 - t * (w * 0.28),
+        y: (h - padY - 8) - t * (h - 2 * padY - 18)
+      };
+    }
+    // PUSH_IN
+    return {
+      x: padX + 20 + t * (w - 2 * padX - 40),
+      y: (h - padY - 8) - Math.sin(t * Math.PI * 0.5) * (h * 0.32)
+    };
+  };
+
+  // 피사체 기준점(★) 표시 (ORBIT / PUSH_IN / PULLBACK)
+  if (profile === 'ORBIT_ARC') {
+    ctx.fillStyle = '#38bdf8';
+    ctx.font = 'bold 11px sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillText('★ 피사체', w * 0.5, h * 0.30);
+  } else if (profile === 'PUSH_IN') {
+    ctx.fillStyle = '#38bdf8';
+    ctx.font = 'bold 11px sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillText('★ 피사체', w - padX - 16, h * 0.28);
+  } else if (profile === 'PULLBACK_DRONIE') {
+    ctx.fillStyle = '#38bdf8';
+    ctx.font = 'bold 11px sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillText('★ 피사체', w * 0.54, h - padY - 2);
+  }
+
+  const N = 16;
+  const recPts = [];
+  const actPts = [];
+  const corrPts = [];
+
+  for (let i = 0; i <= N; i++) {
+    const t = i / N;
+    const ideal = sampleIdealPt(t);
+    recPts.push(ideal);
+
+    // 실제 촬영 모션 오차 반영 (recordedMotionTrack에서 해당 진행률 샘플 추출)
+    let yawErr = 0;
+    let pitchErr = 0;
+    if (Array.isArray(motionTrack) && motionTrack.length > 0) {
+      const idx = Math.min(motionTrack.length - 1, Math.round(t * (motionTrack.length - 1)));
+      const s = motionTrack[idx];
+      yawErr = Math.max(-18, Math.min(18, (s.actYaw || 0) - (s.recYaw || 0)));
+      pitchErr = Math.max(-14, Math.min(14, (s.actPitch || 0) - (s.recPitch || 0)));
+    }
+    const ax = Math.max(padX, Math.min(w - padX, ideal.x + yawErr * 0.9));
+    const ay = Math.max(padY, Math.min(h - padY, ideal.y - pitchErr * 1.1));
+    actPts.push({ x: ax, y: ay });
+    corrPts.push({
+      x: ideal.x * 0.65 + ax * 0.35,
+      y: ideal.y * 0.65 + ay * 0.35
+    });
+  }
+
+  // 1) 권장 구도 동선 (하늘색 점선)
+  ctx.strokeStyle = '#38bdf8';
+  ctx.lineWidth = 2;
+  ctx.setLineDash([5, 4]);
+  ctx.beginPath();
+  recPts.forEach((p, idx) => idx === 0 ? ctx.moveTo(p.x, p.y) : ctx.lineTo(p.x, p.y));
+  ctx.stroke();
+  ctx.setLineDash([]);
+
+  // 2) 차기 보정 동선 (초록색 점선)
+  ctx.strokeStyle = '#10b981';
+  ctx.lineWidth = 2;
+  ctx.setLineDash([2, 3]);
+  ctx.beginPath();
+  corrPts.forEach((p, idx) => idx === 0 ? ctx.moveTo(p.x, p.y) : ctx.lineTo(p.x, p.y));
+  ctx.stroke();
+  ctx.setLineDash([]);
+
+  // 3) 실제 촬영 궤적 (노란색 실선 + 시작 초록 원 / 종료 빨강 사각형)
+  ctx.strokeStyle = '#facc15';
+  ctx.lineWidth = 2.4;
+  ctx.beginPath();
+  actPts.forEach((p, idx) => idx === 0 ? ctx.moveTo(p.x, p.y) : ctx.lineTo(p.x, p.y));
+  ctx.stroke();
+
+  const startP = actPts[0];
+  const endP = actPts[actPts.length - 1];
+  ctx.fillStyle = '#22c55e';
+  ctx.beginPath(); ctx.arc(startP.x, startP.y, 4.5, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = '#ef4444';
+  ctx.fillRect(endP.x - 4, endP.y - 4, 8, 8);
+
+  // 좌측 상단 연동 구도 라벨
+  ctx.fillStyle = '#94a3b8';
+  ctx.font = 'bold 10px sans-serif';
+  ctx.textAlign = 'left';
+  ctx.fillText(`구도 형식: ${plan?.name || profile}`, 8, 14);
 }
 
 function drawPathComparison(canvas, recWps, actWps, corrWps) {
@@ -3695,17 +3872,20 @@ if (selectPurp) {
       const built = buildPlaceCompositionOptions(placeLabel, currentPurpose);
       const rawP = String(currentPurpose || '').toUpperCase();
       let pickIdx = 0;
-      if (rawP.includes('PANORAMA') || rawP.includes('LANDSCAPE') || rawP.includes('SYMMETRY')) {
-        const idx = built.options.findIndex(o => o.technique === 'PANORAMA');
+      if (rawP.includes('ORBIT') || rawP.includes('SPIRAL')) {
+        const idx = built.options.findIndex(o => o.motion_profile === 'ORBIT_ARC');
         if (idx >= 0) pickIdx = idx;
-      } else if (rawP.includes('DIAGONAL') || rawP.includes('REVEAL') || rawP.includes('DRONIE')) {
-        const idx = built.options.findIndex(o => o.technique === 'DIAGONAL_REVEAL');
+      } else if (rawP.includes('DRONIE') || rawP.includes('PULLBACK')) {
+        const idx = built.options.findIndex(o => o.motion_profile === 'PULLBACK_DRONIE');
         if (idx >= 0) pickIdx = idx;
-      } else if (rawP.includes('ORBIT') || rawP.includes('SPIRAL') || rawP.includes('LATERAL')) {
-        const idx = built.options.findIndex(o => o.technique === 'ORBIT' || o.technique === 'LATERAL');
+      } else if (rawP.includes('REVEAL') || rawP.includes('DIAGONAL')) {
+        const idx = built.options.findIndex(o => o.motion_profile === 'LOW_TO_HIGH_REVEAL');
+        if (idx >= 0) pickIdx = idx;
+      } else if (rawP.includes('THIRDS') || rawP.includes('LATERAL') || rawP.includes('PANORAMA') || rawP.includes('LANDSCAPE')) {
+        const idx = built.options.findIndex(o => o.motion_profile === 'LATERAL_SLIDE');
         if (idx >= 0) pickIdx = idx;
       }
-      setCompositionOptions(built.options, pickIdx, built.archetype, false);
+      setCompositionOptions(built.options, pickIdx, built.purposeCategory, false);
     }
     const purpNames = {
       orbit: 'POI 원형 회전',
