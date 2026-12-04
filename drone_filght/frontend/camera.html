@@ -883,6 +883,16 @@ body{margin:0;background:#080d16;color:#fff;font-family:system-ui,-apple-system,
     </div>
   </div>
 
+  <!-- 보정된 프레임 영역만 크롭하여 녹화/캡처하기 위한 히든 캔버스 -->
+  <canvas id="cropCanvas" width="720" height="720" hidden></canvas>
+
+  <div class="controls">
+    <button class="primary" id="start">후면 카메라 연결</button>
+    <button class="record-btn" id="recordBtn" disabled>● 촬영 시작 (구도 대기)</button>
+    <label class="filelabel">영상 불러오기<input id="file" type="file" accept="video/*" hidden></label>
+    <button class="secondary" id="stop">카메라 종료</button>
+  </div>
+
   <!-- AI 장소·목적 맞춤 3가지 다방향 구도 코스 & 실시간 전개 HUD -->
   <div id="guidedMotionHud" style="display:block; background:#0b1526; border:1px solid #1e3a5f; border-radius:12px; padding:10px 12px; margin-top:10px; color:#f8fafc; box-shadow:0 4px 12px rgba(0,0,0,0.35);">
     <div style="display:flex; justify-content:space-between; align-items:center; gap:6px; margin-bottom:7px; flex-wrap:wrap;">
@@ -903,16 +913,6 @@ body{margin:0;background:#080d16;color:#fff;font-family:system-ui,-apple-system,
       원하는 구도 코스를 선택하고 초록색 스타트 구도에 맞춘 뒤 [● 촬영 시작]을 누르면 여러 방향의 화살표를 따라 실시간으로 안내합니다.
     </div>
     <div id="gmStepPills" style="display:flex; gap:6px; flex-wrap:wrap;"></div>
-  </div>
-
-  <!-- 보정된 프레임 영역만 크롭하여 녹화/캡처하기 위한 히든 캔버스 -->
-  <canvas id="cropCanvas" width="720" height="720" hidden></canvas>
-
-  <div class="controls">
-    <button class="primary" id="start">후면 카메라 연결</button>
-    <button class="record-btn" id="recordBtn" disabled>● 촬영 시작 (구도 대기)</button>
-    <label class="filelabel">영상 불러오기<input id="file" type="file" accept="video/*" hidden></label>
-    <button class="secondary" id="stop">카메라 종료</button>
   </div>
 
   <!-- Phase A-4: 유사 촬영 사례 기반 실시간 구도 및 기법 추천 안내 카드 -->
