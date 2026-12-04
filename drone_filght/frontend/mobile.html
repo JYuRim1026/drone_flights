@@ -1280,6 +1280,10 @@ $('btnMobileFieldAnalyze')?.addEventListener('click', async () => {
     const guidedMotionSteps = Array.isArray(anData.guided_motion_steps) && anData.guided_motion_steps.length > 0
       ? anData.guided_motion_steps
       : (Array.isArray(pre.guided_motion_steps) ? pre.guided_motion_steps : []);
+    const compositionOptions = Array.isArray(anData.composition_options) && anData.composition_options.length > 0
+      ? anData.composition_options
+      : (Array.isArray(pre.composition_options) ? pre.composition_options : []);
+    const placeArchetype = anData.place_archetype || pre.place_archetype || '';
 
     mobileLastFieldAnalysis = {
       projectId: resolvedPid,
@@ -1293,7 +1297,10 @@ $('btnMobileFieldAnalyze')?.addEventListener('click', async () => {
       summary: analysis.summary || '',
       waypoints: wps,
       totalDistanceM: recPath.total_distance_m || 0,
-      guidedMotionSteps
+      guidedMotionSteps,
+      compositionOptions,
+      placeArchetype,
+      selectedPlanIndex: 0
     };
 
     // 결과 UI 렌더링
@@ -1312,28 +1319,82 @@ $('btnMobileFieldAnalyze')?.addEventListener('click', async () => {
         : (recPath.requires_walking === false ? '제자리 파노라마 회전' : '현장 GPS 수신 후 자동 생성');
     }
 
-    const stepsBox = $('mfResMotionStepsBox');
-    const stepsEl = $('mfResMotionSteps');
-    if (stepsBox && stepsEl) {
-      if (guidedMotionSteps.length > 0) {
-        stepsBox.style.display = 'block';
-        stepsEl.innerHTML = guidedMotionSteps.map((st, idx) => {
-          const yaw = Number(st.target_yaw_offset_deg || 0);
-          const pitch = Number(st.target_pitch_offset_deg || 0);
-          const dur = Number(st.duration_sec || 3);
-          const moveTag = yaw === 0 && pitch === 0
-            ? '스타트 고정'
-            : `${yaw !== 0 ? (yaw > 0 ? `우측 +${yaw}°` : `좌측 ${yaw}°`) : ''}${yaw !== 0 && pitch !== 0 ? ' · ' : ''}${pitch !== 0 ? (pitch > 0 ? `틸트업 +${pitch}°` : `틸트다운 ${pitch}°`) : ''}`;
-          return `
-            <div style="display:flex; align-items:flex-start; gap:8px; background:#f8fafc; border:1px solid #e2e8f0; border-radius:8px; padding:7px 9px;">
-              <span style="flex-shrink:0; font-size:10.5px; font-weight:800; background:#e0e7ff; color:#3730a3; padding:2px 7px; border-radius:6px;">${st.step || (idx + 1)}단계 · ${dur}초</span>
-              <div style="flex:1; min-width:0;">
-                <div style="font-size:11.5px; font-weight:800; color:#0f172a;">${st.phase || '구도 전개'} <span style="font-weight:600; color:#2563eb; font-size:10.5px;">(${moveTag})</span></div>
-                <div style="font-size:11px; color:#475569; margin-top:2px; line-height:1.4;">${st.instruction || ''}</div>
-              </div>
+    const renderMobileStepsList = (stepsArr) => {
+      const stepsEl = $('mfResMotionSteps');
+      if (!stepsEl) return;
+      const planTabsHtml = compositionOptions.length > 1 ? `
+        <div style="display:grid; grid-template-columns:repeat(3, 1fr); gap:6px; margin-bottom:8px;">
+          ${compositionOptions.map((opt, idx) => {
+            const isActive = idx === (mobileLastFieldAnalysis.selectedPlanIndex || 0);
+            return `
+              <button type="button" class="mf-plan-opt-btn" data-plan-idx="${idx}" style="text-align:left; border-radius:8px; padding:7px 8px; cursor:pointer; font-family:inherit; border:${isActive ? '1.5px solid #2563eb' : '1px solid #cbd5e1'}; background:${isActive ? '#eff6ff' : '#ffffff'}; color:#0f172a;">
+                <div style="font-size:9.5px; font-weight:800; color:${isActive ? '#1d4ed8' : '#64748b'};">${opt.tag || ('코스 #' + (idx + 1))}</div>
+                <div style="font-size:11px; font-weight:800; margin-top:2px; line-height:1.25;">${opt.name || '맞춤 구도'}</div>
+                <div style="display:inline-block; margin-top:4px; font-size:10px; font-weight:800; padding:1px 6px; border-radius:999px; background:${isActive ? '#2563eb' : '#e2e8f0'}; color:${isActive ? '#ffffff' : '#334155'};">${opt.arrow_summary || '→ ➔ ↑ ➔ ←'}</div>
+              </button>
+            `;
+          }).join('')}
+        </div>
+        ${compositionOptions[mobileLastFieldAnalysis.selectedPlanIndex || 0]?.reason ? `
+          <div style="font-size:11px; color:#1e40af; background:#eff6ff; border:1px solid #bfdbfe; border-radius:7px; padding:6px 8px; margin-bottom:8px; line-height:1.4;">
+            💡 <b>추천 이유:</b> ${compositionOptions[mobileLastFieldAnalysis.selectedPlanIndex || 0].reason}
+          </div>
+        ` : ''}
+      ` : '';
+
+      const stepCardsHtml = stepsArr.map((st, idx) => {
+        const yaw = Number(st.target_yaw_offset_deg || 0);
+        const pitch = Number(st.target_pitch_offset_deg || 0);
+        const dur = Number(st.duration_sec || 3);
+        const prev = idx > 0 ? stepsArr[idx - 1] : st;
+        const dy = yaw - Number(prev.target_yaw_offset_deg || 0);
+        const dp = pitch - Number(prev.target_pitch_offset_deg || 0);
+        let dirArrow = '🎯 스타트';
+        if (idx > 0) {
+          const h = dy > 2.5 ? '→' : (dy < -2.5 ? '←' : '');
+          const v = dp > 2.0 ? '↑' : (dp < -2.0 ? '↓' : '');
+          dirArrow = (h + v) || '● 유지';
+        }
+        const moveTag = idx === 0
+          ? '스타트 고정'
+          : `${yaw !== 0 ? (yaw > 0 ? `우측 +${yaw}°` : `좌측 ${yaw}°`) : ''}${yaw !== 0 && pitch !== 0 ? ' · ' : ''}${pitch !== 0 ? (pitch > 0 ? `틸트업 +${pitch}°` : `틸트다운 ${pitch}°`) : ''}`;
+        return `
+          <div style="display:flex; align-items:flex-start; gap:8px; background:#f8fafc; border:1px solid #e2e8f0; border-radius:8px; padding:7px 9px;">
+            <span style="flex-shrink:0; font-size:10.5px; font-weight:800; background:#e0e7ff; color:#3730a3; padding:2px 7px; border-radius:6px;">${st.step || (idx + 1)}단계 · ${dirArrow} · ${dur}초</span>
+            <div style="flex:1; min-width:0;">
+              <div style="font-size:11.5px; font-weight:800; color:#0f172a;">${st.phase || '구도 전개'} <span style="font-weight:600; color:#2563eb; font-size:10.5px;">(${moveTag})</span></div>
+              <div style="font-size:11px; color:#475569; margin-top:2px; line-height:1.4;">${st.instruction || ''}</div>
             </div>
-          `;
-        }).join('');
+          </div>
+        `;
+      }).join('');
+
+      stepsEl.innerHTML = planTabsHtml + stepCardsHtml;
+
+      stepsEl.querySelectorAll('.mf-plan-opt-btn').forEach(planBtn => {
+        planBtn.addEventListener('click', () => {
+          const nextIdx = Number(planBtn.dataset.planIdx || 0);
+          const chosen = compositionOptions[nextIdx];
+          if (!chosen || !Array.isArray(chosen.steps)) return;
+          mobileLastFieldAnalysis.selectedPlanIndex = nextIdx;
+          mobileLastFieldAnalysis.guidedMotionSteps = chosen.steps;
+          mobileLastFieldAnalysis.topTech = chosen.technique || mobileLastFieldAnalysis.topTech;
+          mobileLastFieldAnalysis.compositionName = chosen.name || mobileLastFieldAnalysis.compositionName;
+          if ($('mfResTechnique')) $('mfResTechnique').textContent = `${mobileLastFieldAnalysis.topTech} (${chosen.arrow_summary || ''})`;
+          if ($('mfResComposition')) $('mfResComposition').textContent = mobileLastFieldAnalysis.compositionName;
+          renderMobileStepsList(chosen.steps);
+        });
+      });
+    };
+
+    const stepsBox = $('mfResMotionStepsBox');
+    if (stepsBox && $('mfResMotionSteps')) {
+      const initialSteps = (compositionOptions.length > 0 && Array.isArray(compositionOptions[0].steps))
+        ? compositionOptions[0].steps
+        : guidedMotionSteps;
+      if (initialSteps.length > 0) {
+        stepsBox.style.display = 'block';
+        renderMobileStepsList(initialSteps);
       } else {
         stepsBox.style.display = 'none';
       }

@@ -833,6 +833,8 @@ class AIService:
             asset_rec_tech = None
             asset_prescan_comp = None
             asset_guided_steps = []
+            asset_comp_options = []
+            asset_place_archetype = None
             if loc_assets:
                 matched_poi = None
                 features_list = []
@@ -858,6 +860,18 @@ class AIService:
                                 steps_cand = feat.get("pre_video_analysis").get("guided_motion_steps")
                             if isinstance(steps_cand, list) and len(steps_cand) >= 2:
                                 asset_guided_steps = steps_cand
+                        if not asset_comp_options:
+                            opts_cand = feat.get("composition_options")
+                            if not opts_cand and isinstance(feat.get("pre_video_analysis"), dict):
+                                opts_cand = feat.get("pre_video_analysis").get("composition_options")
+                            if isinstance(opts_cand, list) and len(opts_cand) >= 2:
+                                asset_comp_options = opts_cand
+                        if not asset_place_archetype:
+                            arch_cand = feat.get("place_archetype")
+                            if not arch_cand and isinstance(feat.get("pre_video_analysis"), dict):
+                                arch_cand = feat.get("pre_video_analysis").get("place_archetype")
+                            if arch_cand:
+                                asset_place_archetype = arch_cand
                         if not asset_rec_tech:
                             t_rec = feat.get("technique_recommendation")
                             if isinstance(t_rec, dict) and t_rec.get("recommended_technique"):
@@ -868,7 +882,9 @@ class AIService:
                     "matched_poi_name": matched_poi,
                     "prescan_composition": asset_prescan_comp,
                     "prescan_technique": asset_rec_tech,
-                    "guided_motion_steps": asset_guided_steps
+                    "guided_motion_steps": asset_guided_steps,
+                    "composition_options": asset_comp_options,
+                    "place_archetype": asset_place_archetype
                 }
 
             # ③ 촬영 경로 데이터 (Phase 8 공통 & Phase 9 맞춤 통합 경로)
