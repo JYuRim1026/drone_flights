@@ -418,9 +418,8 @@ class SyncProjectResponse(SyncProjectCreate):
     id: int
     project_code: str = Field(..., example="DRONE_001", description="사람이 읽기 쉬운 고유 프로젝트 코드")
     status: str = Field(..., example="CREATED", description="생명주기 상태: CREATED, ANALYZING, COMPLETED, FAILED")
-    project_token: Optional[str] = Field(None, description="모바일 접근용 암호화 서명 보안 토큰")
+    project_token: Optional[str] = Field(None, description="로그인 계정·세션 기반 프로젝트 접근 보안 토큰")
     mobile_access_url: str = Field(..., description="모바일 스마트폰 직접 접속 URL (camera.html)")
-    qr_code_base64: Optional[str] = Field(None, description="PC 화면 렌더링용 QR코드 Base64 Data URI")
     created_at: datetime
     updated_at: Optional[datetime] = None
     analysis_count: int = 0

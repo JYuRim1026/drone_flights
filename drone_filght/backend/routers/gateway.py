@@ -57,7 +57,7 @@ def smart_app_gateway(
     request: Request,
     mode: Optional[str] = Query(None, description="강제 모드 지정 ('pc' 또는 'mobile')"),
     project_code: Optional[str] = Query(None, description="촬영 프로젝트 고유 코드 (예: DRONE_001)"),
-    token: Optional[str] = Query(None, description="모바일 QR 접속 암호화 서명 보안 토큰"),
+    token: Optional[str] = Query(None, description="로그인 세션/프로젝트 접근 보안 토큰"),
     page: Optional[str] = Query("camera", description="모바일 접속 대상 페이지 ('camera' 또는 'index')")
 ):
     """

@@ -3273,8 +3273,8 @@ function applyShotData(preset) {
 
   updateBatteryDynamics(preset.battery);
   updateReadinessGauge(preset.readiness);
-  if (typeof renderProjectQr === 'function' && typeof activeProjectCode !== 'undefined') {
-    renderProjectQr(activeProjectCode);
+  if (typeof syncActiveProjectBadge === 'function' && typeof activeProjectCode !== 'undefined') {
+    syncActiveProjectBadge(activeProjectCode);
   }
 
   renderContextNotices(preset);
@@ -7230,7 +7230,7 @@ $('autoFillExtBtn').addEventListener('click', async () => {
  * ------------------------------------------------------------- */
 
 /* =============================================================
- * 7. PC-Mobile Realtime QR Deep Link & Synchronization Module
+ * 7. PC-Mobile Realtime Account-Based Synchronization Module
  * ============================================================= */
 let activeProjectCode = 'DRONE_20261110_001';
 let syncChannel = null;
@@ -7254,12 +7254,12 @@ function initProjectSync() {
     }
   });
 
-  renderProjectQr(activeProjectCode);
+  syncActiveProjectBadge(activeProjectCode);
   loadProjectShootingHistory(activeProjectCode);
   initProjectCreationUI();
 }
 
-function renderProjectQr(projCode) {
+function syncActiveProjectBadge(projCode) {
   if ($('displayProjectId')) $('displayProjectId').textContent = projCode;
   if ($('projectStatusBadge')) {
     $('projectStatusBadge').textContent = '👤 계정 실시간 연동 중';
@@ -7600,7 +7600,7 @@ async function createNewShootingProject() {
   $('projectStatusBadge').style.color = '#92400e';
   $('syncedResultBox').style.display = 'none';
 
-  renderProjectQr(activeProjectCode);
+  syncActiveProjectBadge(activeProjectCode);
   loadProjectShootingHistory(activeProjectCode);
 
   // 하위 AI 추천 샷 컨셉 및 대시보드 화면에 6개 입력값 즉시 동기화 반영
@@ -7731,7 +7731,7 @@ function selectSavedPcProject(projId) {
     chip.style.borderColor = isSel ? '#3b82f6' : '#cbd5e1';
   });
 
-  renderProjectQr(activeProjectCode);
+  syncActiveProjectBadge(activeProjectCode);
   loadProjectShootingHistory(activeProjectCode);
   syncCinemaDashboardWith6Inputs({
     code: activeProjectCode,

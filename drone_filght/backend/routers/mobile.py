@@ -139,7 +139,7 @@ def create_mobile_project(
 @router.post("/analyze", response_model=AnalyzeResponse, summary="카메라 촬영 장면 실시간 분석 및 AI 구도 추천 [D 영역]")
 def analyze_frame(
     req: AnalyzeRequest,
-    token: Optional[str] = Query(None, description="모바일 QR 접속 보안 토큰"),
+    token: Optional[str] = Query(None, description="로그인 세션/프로젝트 접근 보안 토큰"),
     current_user: Optional[User] = Depends(get_optional_current_user),
     db: Session = Depends(get_db)
 ):
@@ -156,7 +156,7 @@ def analyze_frame(
         try:
             auth_service.verify_project_ownership(db, str(req.project_id), current_user, _clean_token(token))
         except Exception:
-            # QR 토큰이 mobile_launch 임시 토큰이거나 공개 데모 프로젝트일 경우 유연 처리
+            # 임시 토큰이거나 공개 데모 프로젝트일 경우 유연 처리
             pass
 
     # Phase A-6: 사용자 식별 및 선호도 분리 보장 (current_user -> req.user_id -> project.user_id)
@@ -224,7 +224,7 @@ def save_analysis_result(
 def get_project_analyses(
     project_id: int = Path(..., description="프로젝트 고유 ID"),
     limit: int = Query(20, ge=1, le=100),
-    token: Optional[str] = Query(None, description="모바일 QR 접속 보안 토큰"),
+    token: Optional[str] = Query(None, description="로그인 세션/프로젝트 접근 보안 토큰"),
     current_user: Optional[User] = Depends(get_optional_current_user),
     db: Session = Depends(get_db)
 ):
@@ -258,7 +258,7 @@ def get_project_analyses(
 )
 def get_latest_project_analysis(
     project_id: int = Path(..., description="프로젝트 고유 ID"),
-    token: Optional[str] = Query(None, description="모바일 QR 접속 보안 토큰"),
+    token: Optional[str] = Query(None, description="로그인 세션/프로젝트 접근 보안 토큰"),
     current_user: Optional[User] = Depends(get_optional_current_user),
     db: Session = Depends(get_db)
 ):
@@ -299,7 +299,7 @@ def get_latest_project_analysis(
 def save_shooting_path(
     project_id: int = Path(..., description="프로젝트 고유 ID"),
     path_in: ShootingPathCreate = ...,
-    token: Optional[str] = Query(None, description="모바일 QR 접속 보안 토큰"),
+    token: Optional[str] = Query(None, description="로그인 세션/프로젝트 접근 보안 토큰"),
     current_user: Optional[User] = Depends(get_optional_current_user),
     db: Session = Depends(get_db)
 ):
@@ -329,7 +329,7 @@ def save_shooting_path(
 )
 def get_shooting_paths(
     project_id: int = Path(..., description="프로젝트 고유 ID"),
-    token: Optional[str] = Query(None, description="모바일 QR 접속 보안 토큰"),
+    token: Optional[str] = Query(None, description="로그인 세션/프로젝트 접근 보안 토큰"),
     current_user: Optional[User] = Depends(get_optional_current_user),
     db: Session = Depends(get_db)
 ):
@@ -347,7 +347,7 @@ def get_shooting_paths(
 )
 def get_project_shooting_summary(
     project_id: int = Path(..., description="프로젝트 고유 ID"),
-    token: Optional[str] = Query(None, description="모바일 QR 접속 보안 토큰"),
+    token: Optional[str] = Query(None, description="로그인 세션/프로젝트 접근 보안 토큰"),
     current_user: Optional[User] = Depends(get_optional_current_user),
     db: Session = Depends(get_db)
 ):
@@ -366,7 +366,7 @@ def get_project_shooting_summary(
 def get_shooting_path_by_number(
     project_id: int = Path(..., description="프로젝트 고유 ID"),
     shooting_number: int = Path(..., description="촬영 회차 번호 (1, 2, 3...)"),
-    token: Optional[str] = Query(None, description="모바일 QR 접속 보안 토큰"),
+    token: Optional[str] = Query(None, description="로그인 세션/프로젝트 접근 보안 토큰"),
     current_user: Optional[User] = Depends(get_optional_current_user),
     db: Session = Depends(get_db)
 ):
@@ -384,7 +384,7 @@ def get_shooting_path_by_number(
 )
 def get_shooting_path_detail(
     path_id: int = Path(..., description="촬영 기록 고유 ID"),
-    token: Optional[str] = Query(None, description="모바일 QR 접속 보안 토큰"),
+    token: Optional[str] = Query(None, description="로그인 세션/프로젝트 접근 보안 토큰"),
     current_user: Optional[User] = Depends(get_optional_current_user),
     db: Session = Depends(get_db)
 ):
@@ -404,7 +404,7 @@ def get_shooting_path_detail(
 def analyze_shooting_path(
     project_id: int = Path(..., description="프로젝트 고유 ID"),
     path_in: ShootingPathCreate = ...,
-    token: Optional[str] = Query(None, description="모바일 QR 접속 보안 토큰"),
+    token: Optional[str] = Query(None, description="로그인 세션/프로젝트 접근 보안 토큰"),
     current_user: Optional[User] = Depends(get_optional_current_user),
     db: Session = Depends(get_db)
 ):
@@ -428,7 +428,7 @@ def analyze_shooting_path(
 )
 def get_next_round_path_recommendation(
     project_id: int = Path(..., description="프로젝트 고유 ID"),
-    token: Optional[str] = Query(None, description="모바일 QR 접속 보안 토큰"),
+    token: Optional[str] = Query(None, description="로그인 세션/프로젝트 접근 보안 토큰"),
     current_user: Optional[User] = Depends(get_optional_current_user),
     db: Session = Depends(get_db)
 ):
@@ -455,7 +455,7 @@ def get_next_round_path_recommendation(
 def create_location_asset(
     project_id: int = Path(..., description="프로젝트 고유 ID"),
     asset_in: LocationAssetCreate = ...,
-    token: Optional[str] = Query(None, description="모바일 QR 접속 보안 토큰"),
+    token: Optional[str] = Query(None, description="로그인 세션/프로젝트 접근 보안 토큰"),
     current_user: Optional[User] = Depends(get_optional_current_user),
     db: Session = Depends(get_db)
 ):
@@ -479,7 +479,7 @@ def upload_location_asset_file(
     asset_type: str = Form("PANORAMA", description="자료 종류 (PANORAMA, SHORT_VIDEO, CAMERA_FRAME, KEY_FEATURE)"),
     is_common: bool = Form(False, description="공통 자료 여부 (True: 사전 공통, False: 현장 개인 업로드)"),
     detected_features: Optional[str] = Form(None, description="AI 객체 및 지형 감지 JSON 문자열"),
-    token: Optional[str] = Query(None, description="모바일 QR 접속 보안 토큰"),
+    token: Optional[str] = Query(None, description="로그인 세션/프로젝트 접근 보안 토큰"),
     current_user: Optional[User] = Depends(get_optional_current_user),
     db: Session = Depends(get_db)
 ):
@@ -530,7 +530,7 @@ def analyze_location_asset_keyframes(
     project_id: int = Path(..., description="프로젝트 고유 ID"),
     asset_id: int = Path(..., description="분석 대상 장소 에셋 ID"),
     req: AnalyzeKeyframesRequest = ...,
-    token: Optional[str] = Query(None, description="모바일 QR 접속 보안 토큰"),
+    token: Optional[str] = Query(None, description="로그인 세션/프로젝트 접근 보안 토큰"),
     current_user: Optional[User] = Depends(get_optional_current_user),
     db: Session = Depends(get_db)
 ):
@@ -541,7 +541,7 @@ def analyze_location_asset_keyframes(
     - 분석 성공 시 해당 LocationAsset의 detected_features만 갱신
     - ShootingProject.analysis_result는 일체 수정하지 않음 (사후 평가 데이터 보존)
     """
-    # 1. 사용자 프로젝트 소유권 검증 (로그인/QR 토큰 존재 시 수행, 모바일 데모 호환 유지)
+    # 1. 사용자 프로젝트 소유권 검증 (로그인 JWT 또는 접근 토큰 존재 시 수행, 데모 호환 유지)
     if current_user or _clean_token(token):
         try:
             auth_service.verify_project_ownership(db, str(project_id), current_user, _clean_token(token))
@@ -1296,7 +1296,7 @@ def get_project_location_assets(
     project_id: int = Path(..., description="프로젝트 고유 ID"),
     filter_type: Optional[str] = Query(None, description="공통/개인 필터링: all, common, personal"),
     asset_type: Optional[str] = Query(None, description="자료 유형 필터링 (PANORAMA, SHORT_VIDEO 등)"),
-    token: Optional[str] = Query(None, description="모바일 QR 접속 보안 토큰"),
+    token: Optional[str] = Query(None, description="로그인 세션/프로젝트 접근 보안 토큰"),
     current_user: Optional[User] = Depends(get_optional_current_user),
     db: Session = Depends(get_db)
 ):
@@ -1441,7 +1441,7 @@ def get_personalized_techniques(
     project_id: int = Path(..., description="프로젝트 고유 ID"),
     limit: int = Query(4, ge=1, le=10, description="추천 기법 개수 (기본 4개)"),
     smartphone_only: bool = Query(False, description="스마트폰 지원 기법만 추천"),
-    token: Optional[str] = Query(None, description="모바일 QR 접속 보안 토큰"),
+    token: Optional[str] = Query(None, description="로그인 세션/프로젝트 접근 보안 토큰"),
     current_user: Optional[User] = Depends(get_optional_current_user),
     db: Session = Depends(get_db)
 ):
@@ -1471,7 +1471,7 @@ def get_personalized_techniques(
 def select_project_technique(
     project_id: int = Path(..., description="프로젝트 고유 ID"),
     payload: TechniqueSelectRequest = ...,
-    token: Optional[str] = Query(None, description="모바일 QR 접속 보안 토큰"),
+    token: Optional[str] = Query(None, description="로그인 세션/프로젝트 접근 보안 토큰"),
     current_user: Optional[User] = Depends(get_optional_current_user),
     db: Session = Depends(get_db)
 ):
@@ -1497,7 +1497,7 @@ def select_project_technique(
 def record_technique_feedback(
     project_id: int = Path(..., description="프로젝트 고유 ID"),
     payload: TechniqueFeedbackRequest = ...,
-    token: Optional[str] = Query(None, description="모바일 QR 접속 보안 토큰"),
+    token: Optional[str] = Query(None, description="로그인 세션/프로젝트 접근 보안 토큰"),
     current_user: Optional[User] = Depends(get_optional_current_user),
     db: Session = Depends(get_db)
 ):
@@ -1525,7 +1525,7 @@ def record_technique_feedback(
 )
 def get_active_common_path(
     project_id: int = Path(..., description="프로젝트 고유 ID"),
-    token: Optional[str] = Query(None, description="모바일 QR 접속 보안 토큰"),
+    token: Optional[str] = Query(None, description="로그인 세션/프로젝트 접근 보안 토큰"),
     current_user: Optional[User] = Depends(get_optional_current_user),
     db: Session = Depends(get_db)
 ):
@@ -1545,7 +1545,7 @@ def get_active_common_path(
 def learn_project_common_path(
     project_id: int = Path(..., description="프로젝트 고유 ID"),
     payload: Optional[CommonPathLearnRequest] = None,
-    token: Optional[str] = Query(None, description="모바일 QR 접속 보안 토큰"),
+    token: Optional[str] = Query(None, description="로그인 세션/프로젝트 접근 보안 토큰"),
     current_user: Optional[User] = Depends(get_optional_current_user),
     db: Session = Depends(get_db)
 ):
@@ -1584,7 +1584,7 @@ def learn_project_common_path(
 )
 def get_common_path_history(
     project_id: int = Path(..., description="프로젝트 고유 ID"),
-    token: Optional[str] = Query(None, description="모바일 QR 접속 보안 토큰"),
+    token: Optional[str] = Query(None, description="로그인 세션/프로젝트 접근 보안 토큰"),
     current_user: Optional[User] = Depends(get_optional_current_user),
     db: Session = Depends(get_db)
 ):
@@ -1613,7 +1613,7 @@ def get_common_path_history(
 )
 def get_mobile_personalized_path(
     project_id: int = Path(..., description="프로젝트 고유 ID"),
-    token: Optional[str] = Query(None, description="모바일 QR 접속 보안 토큰"),
+    token: Optional[str] = Query(None, description="로그인 세션/프로젝트 접근 보안 토큰"),
     current_user: Optional[User] = Depends(get_optional_current_user),
     db: Session = Depends(get_db)
 ):
@@ -1655,7 +1655,7 @@ def get_mobile_personalized_path(
 def generate_mobile_personalized_path(
     project_id: int = Path(..., description="프로젝트 고유 ID"),
     payload: Optional[PersonalizedPathGenerateRequest] = None,
-    token: Optional[str] = Query(None, description="모바일 QR 접속 보안 토큰"),
+    token: Optional[str] = Query(None, description="로그인 세션/프로젝트 접근 보안 토큰"),
     current_user: Optional[User] = Depends(get_optional_current_user),
     db: Session = Depends(get_db)
 ):

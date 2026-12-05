@@ -135,7 +135,7 @@ class AuthService:
     ) -> str:
         """
         특정 프로젝트 전용의 서명된 암호화 접근 토큰을 발급합니다.
-        스마트폰 QR코드 접속 시 URL 파라미터(?token=...)로 함께 전달되어
+        로그인 세션 연동 시 함께 전달되어
         타인이 프로젝트 코드(DRONE_001)만 유추하여 데이터를 훔쳐보는 행위를 완전 차단합니다.
         """
         hours = expires_hours if expires_hours else self.project_token_expire_hours
@@ -153,7 +153,7 @@ class AuthService:
 
     def verify_project_access_token(self, token: str, expected_project_code: str) -> Dict[str, Any]:
         """
-        모바일 QR 스캔 시 전달된 프로젝트 보안 토큰을 검증합니다.
+        모바일 연동 시 전달된 프로젝트 보안 토큰을 검증합니다.
         위조된 토큰이거나 대상 프로젝트 코드가 일치하지 않으면 차단합니다.
         """
         try:
@@ -172,7 +172,7 @@ class AuthService:
         except jwt.ExpiredSignatureError:
             raise HTTPException(
                 status_code=status.HTTP_403_FORBIDDEN,
-                detail="프로젝트 접속 보안 토큰이 만료되었습니다. PC 웹에서 QR코드를 새로 발급받으세요."
+                detail="프로젝트 접속 보안 토큰이 만료되었습니다. 다시 로그인하여 프로젝트를 불러와 주세요."
             )
         except jwt.PyJWTError:
             raise HTTPException(
@@ -342,7 +342,7 @@ class AuthService:
     ) -> ShootingProject:
         """
         [데이터 보안 핵심]
-        1. 모바일 QR코드로 전달된 암호화 서명 project_token이 유효한 경우: 현장 열람/저장 허용
+        1. 서명된 프로젝트 접근 토큰(project_token)이 유효한 경우: 현장 열람/저장 허용
         2. 로그인 사용자가 Admin인 경우: 전체 열람/저장 허용
         3. 로그인 사용자가 해당 프로젝트의 생성자(owner)인 경우: 열람/저장 허용
         4. 타인의 프로젝트를 임의의 ID/코드로 훔쳐보려는 경우: 403 Forbidden 즉각 차단!
@@ -359,7 +359,7 @@ class AuthService:
                 detail=f"대상 촬영 프로젝트({project_identifier})를 찾을 수 없습니다."
             )
 
-        # 경로 1: 모바일 QR코드 보안 토큰 검증
+        # 경로 1: 서명된 프로젝트 접근 토큰 검증
         if project_token:
             self.verify_project_access_token(project_token, expected_project_code=proj.project_code)
             return proj
